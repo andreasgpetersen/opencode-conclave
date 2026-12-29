@@ -1,7 +1,7 @@
 #!/bin/bash
-# Runs council.sh against a fake `opencode`, so it needs no models and costs nothing.
+# Runs conclave.sh against a fake `opencode`, so it needs no models and costs nothing.
 set -u
-script="$(cd "$(dirname "$0")/.." && pwd)/skill/scripts/council.sh"
+script="$(cd "$(dirname "$0")/.." && pwd)/skill/scripts/conclave.sh"
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 mkdir "$work/bin"
 cat > "$work/bin/opencode" <<'EOF'
@@ -12,10 +12,10 @@ case "$model" in
   */broken) echo "Error: no credits left" >&2; exit 1 ;;
   */slow) exec sleep 30 ;;
 esac
-if [ "$title" = "council: judge" ]; then printf '%s' "$prompt" > "$JUDGE_SAW"; printf "Let me check.\n# Judged\nAdvisor B was right\n"; else echo "answer from $model"; fi
+if [ "$title" = "conclave: judge" ]; then printf '%s' "$prompt" > "$JUDGE_SAW"; printf "Let me check.\n# Judged\nAdvisor B was right\n"; else echo "answer from $model"; fi
 EOF
 chmod +x "$work/bin/opencode"
-export PATH="$work/bin:$PATH" COUNCIL_CONF="$work/new/council.conf" XDG_STATE_HOME="$work/state" JUDGE_SAW="$work/judge" TMPDIR="$work"
+export PATH="$work/bin:$PATH" CONCLAVE_CONF="$work/new/conclave.conf" XDG_STATE_HOME="$work/state" JUDGE_SAW="$work/judge" TMPDIR="$work"
 export OPENCODE_SESSION_ID=ses_test
 echo "Tabs or spaces?" > "$work/brief.md"
 
@@ -26,32 +26,33 @@ check() { # name, command...
 }
 has() { grep -qF -- "$2" <<< "$1"; }
 lacks() { ! has "$@"; }
-lineup() { mkdir -p "$work/new"; printf '%s\n' "$@" > "$COUNCIL_CONF"; }
+lineup() { mkdir -p "$work/new"; printf '%s\n' "$@" > "$CONCLAVE_CONF"; }
 
 out=$(bash "$script" "$work/brief.md" 2>&1); code=$?
 check "asks for setup when there is no config" test $code -eq 2
-check "names the setup command" has "$out" "/council-setup"
+check "names the setup command" has "$out" "/conclave-setup"
 
 out=$(bash "$script" --setup x/judge x/one x/broken 2>&1); code=$?
 check "setup fails if a model fails" test $code -eq 1
 check "setup says why" has "$out" "no credits left"
-check "setup saves nothing after a failure" test ! -e "$COUNCIL_CONF"
+check "setup saves nothing after a failure" test ! -e "$CONCLAVE_CONF"
 
 out=$(bash "$script" --setup x/one x/one x/two#medium 2>&1); code=$?
-check "setup saves a working lineup" grep -qx "advisor x/two#medium" "$COUNCIL_CONF"
+check "setup saves a working lineup" grep -qx "advisor x/two#medium" "$CONCLAVE_CONF"
 check "setup tests a judge who is also an advisor once" test "$(grep -c '^ok .*x/one$' <<< "$out")" -eq 1
 
 lineup "advisor x/one" "advisor x/two" "judge x/judge"
 out=$(bash "$script" "$work/brief.md" 2>&1); code=$?
 check "returns the judge's answer" has "$out" "# Judged"
-check "reports the time" has "$out" "■■■ 2 of 2 advisors · 0m 0"
+check "reports the time" has "$out" "─ Conclave · 2 of 2 advisors · 0m 0"
+check "marks where the answer ends" has "$out" "─ End of conclave ─"
 check "drops chatter before the title" lacks "$out" "Let me check"
 check "shows model names, not letters" has "$out" "two was right"
 check "judge gets the brief" grep -qF "Tabs or spaces?" "$JUDGE_SAW"
 check "judge gets every answer" grep -qF "answer from x/two" "$JUDGE_SAW"
 check "judge gets letters for names" grep -qF '<advisor id="B">' "$JUDGE_SAW"
-check "keeps the last council for the live view" test -e "$work/state/opencode/council/ses_test.last"
-check "removes the running status" test "$(ls "$work/state/opencode/council" | wc -l)" -eq 1
+check "keeps the last conclave for the live view" test -e "$work/state/opencode/conclave/ses_test.last"
+check "removes the running status" test "$(ls "$work/state/opencode/conclave" | wc -l)" -eq 1
 
 lineup "advisor x/one" "advisor x/broken" "judge x/judge"
 out=$(bash "$script" "$work/brief.md" 2>&1); code=$?

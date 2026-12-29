@@ -1,19 +1,19 @@
 /** @jsxImportSource @opentui/solid */
 import type { Context } from "@opencode/plugin/tui/context"
 import { createSignal, For, Show } from "solid-js"
-import { councils, type Run } from "./runs"
+import { conclaves, type Run } from "./runs"
 import { setup } from "./setup"
 import { transcripts } from "./transcripts"
 import { Bar, Watch, WATCH } from "./watch"
 
 export default {
-  id: "council.tui",
+  id: "conclave.tui",
   setup(context: Context) {
-    const [runs, setRuns] = createSignal<Run[]>(councils())
+    const [runs, setRuns] = createSignal<Run[]>(conclaves())
     const live = transcripts(context)
     let last = ""
     const timer = setInterval(() => {
-      const next = councils()
+      const next = conclaves()
       const text = JSON.stringify(next)
       if (text !== last) setRuns(next)
       last = text
@@ -45,25 +45,25 @@ export default {
       mode: "global",
       commands: [
         {
-          id: "council.setup",
-          title: "Set up council models",
-          group: "Council",
+          id: "conclave.setup",
+          title: "Set up conclave models",
+          group: "Conclave",
           palette: true,
-          slash: { name: "council-setup" },
+          slash: { name: "conclave-setup" },
           run: () =>
             setup(context).catch((error) =>
-              context.ui.toast.show({ title: "Council setup failed", message: String(error), variant: "error" }),
+              context.ui.toast.show({ title: "Conclave setup failed", message: String(error), variant: "error" }),
             ),
         },
         {
-          id: "council.watch",
-          title: "Watch the council work",
-          group: "Council",
+          id: "conclave.watch",
+          title: "Watch the conclave work",
+          group: "Conclave",
           palette: true,
-          slash: { name: "council-watch" },
+          slash: { name: "conclave-watch" },
           run: () => {
             if (!context.ui.panel.open(WATCH, { presentation: "fullscreen" }))
-              context.ui.toast.show({ message: "Open the chat where you asked the council first", variant: "info" })
+              context.ui.toast.show({ message: "Open the chat where you asked the conclave first", variant: "info" })
           },
         },
       ],

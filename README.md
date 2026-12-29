@@ -1,28 +1,28 @@
-# small-council
+# opencode-conclave
 
 Ask a few different AI models the same question from inside [OpenCode](https://opencode.ai), and get one answer back.
 
 ```
-/council should we move our job queue from Redis to Postgres?
+/conclave should we move our job queue from Redis to Postgres?
 ```
 
-Every model on your council digs into the question alone. Then a judge reads what they all said, checks the claims that matter, and writes you the short version: what to do, why, what else was considered and what to do next.
+Every model on your conclave digs into the question alone. Then a judge reads what they all said, checks the claims that matter, and writes you the short version: what to do, why, what else was considered and what to do next.
 
 I use it for decisions that would be annoying to get wrong, and for code review. For "what's the flag to untar this again" it's a waste of everyone's time.
 
 ## Install
 
 ```sh
-opencode plugin add github:andreasgpetersen/small-council
+opencode plugin add github:andreasgpetersen/opencode-conclave
 ```
 
 Then open OpenCode and pick your models:
 
 ```
-/council-setup
+/conclave-setup
 ```
 
-You'll see every model you have access to: your own logins, OpenCode's free ones and the pay-per-use ones. Space adds an advisor, `j` makes a model the judge, Enter saves. Each model gets a tiny test message first, so you find out about an expired key now and not halfway through your first question.
+You'll see every model you have access to: your own logins, OpenCode's free ones and the pay-per-use ones. Space adds an advisor, `j` makes a model the judge, `Tab` changes its effort, Enter saves. Each model gets a tiny test message first, so you find out about an expired key now and not halfway through your first question.
 
 You need OpenCode 2.6 or newer, on macOS or Linux. On Windows, use WSL.
 
@@ -31,24 +31,24 @@ You need OpenCode 2.6 or newer, on macOS or Linux. On Windows, use WSL.
 Ask anything. It doesn't have to be about code.
 
 ```
-/council is a standing desk worth it?
-/council poke holes in the migration plan in docs/plan.md
+/conclave is a standing desk worth it?
+/conclave poke holes in the migration plan in docs/plan.md
 ```
 
-Type `/council` with nothing after it and it takes whatever you were just deciding in the chat.
+Type `/conclave` with nothing after it and it takes whatever you were just deciding in the chat.
 
 There's a separate command for reviewing a branch:
 
 ```
-/council-pr-review
+/conclave-pr-review
 ```
 
 That compares your branch with `origin/main`, uncommitted changes included. If you want something else, just say so:
 
 ```
-/council-pr-review against develop
-/council-pr-review only the last commit
-/council-pr-review feature-x against release-2, focus on security
+/conclave-pr-review against develop
+/conclave-pr-review only the last commit
+/conclave-pr-review feature-x against release-2, focus on security
 ```
 
 This is part of a real one, from a small test branch with bugs planted in it:
@@ -64,10 +64,10 @@ This is part of a real one, from a small test branch with bugs planted in it:
 Above the prompt there's one block per advisor, then one for the judge:
 
 ```
-Council ■■■ ■■■ □□□ › □□□ 2 of 3 advisors done · 0:41
+Conclave ■■■ ■■■ □□□ › □□□ 2 of 3 advisors done · 0:41
 ```
 
-If you're nosy, run `/council-watch` (or click the bar). It puts all of them side by side so you can read along as they work. It's oddly fun to watch them disagree.
+If you're nosy, run `/conclave-watch` (or click the bar). It puts all of them side by side so you can read along as they work. It's oddly fun to watch them disagree.
 
 Changed your mind? Esc stops the lot.
 
@@ -76,20 +76,20 @@ Changed your mind? Esc stops the lot.
 1. Your chat writes a brief with your question, the background and the files that matter. The advisors can't see your conversation, so this is all they get.
 2. All advisors start at the same time. They can read files and search the web, but they can't edit anything, run commands or see each other's answers.
 3. The judge gets the answers labelled A, B, C, so it can't go easy on its favourite. It opens the files to check anything that's disputed or that decides the outcome.
-4. The judge writes the final answer and your chat passes it on as it is, between two `■■■` lines. If you said something earlier that changes the picture, your chat adds a note below.
+4. The judge writes the final answer and your chat passes it on as it is, between a `Conclave` line and an `End of conclave` line. If you said something earlier that changes the picture, your chat adds a note below.
 
 If a model fails or runs out of credit, the rest carry on and the last line of the answer tells you who was missing.
 
-There isn't much code. The part that runs the models is [one shell script](skill/scripts/council.sh), and the prompts are in it too.
+There isn't much code. The part that runs the models is [one shell script](skill/scripts/conclave.sh), and the prompts are in it too.
 
 ## Picking models
 
-- Three advisors is plenty to start with. **All of them run on every question**, so each one you add costs time and tokens.
+- Three advisors is plenty to start with. They run at the same time, so a fourth mostly costs tokens. You do wait for the slowest one, though.
 - Mix companies. Models from the same company tend to miss the same things.
-- Go for a fast judge. Everyone waits for it at the end.
-- Leave the effort on medium. One big question took me 8 minutes on high, and just under 2 on medium with a faster judge and shorter reports. `Ctrl+E` in the setup menu changes it.
+- Pick a judge you trust. It has the last word, and it can be one of your advisors too.
+- Effort is set per model and starts at medium. Turn it up for the ones you want to think harder.
 
-Your choices end up in `~/.config/opencode/council.conf`, which is a plain text file you can edit.
+Your choices end up in `~/.config/opencode/conclave.conf`, which is a plain text file you can edit.
 
 ## What it can read
 
@@ -103,7 +103,7 @@ Worth knowing before you point it at something sensitive:
 {
   "plugins": [
     {
-      "package": "github:andreasgpetersen/small-council",
+      "package": "github:andreasgpetersen/opencode-conclave",
       "options": { "folders": ["~/code"] }
     }
   ]
@@ -124,15 +124,15 @@ Mine is the plain version: no roles and no debate rounds. You pick the models fr
 
 ## If something's off
 
-- **A model fails every time:** run `/council-setup` again. It tests every model and shows you the error.
-- **No progress bar or menu:** those only exist in the terminal. In the desktop app you can still ask the council, and it'll help you choose models in the chat.
+- **A model fails every time:** run `/conclave-setup` again. It tests every model and shows you the error.
+- **No progress bar or menu:** those only exist in the terminal. In the desktop app you can still ask the conclave, and it'll help you choose models in the chat.
 - **It takes longer than 10 minutes:** it moves to the background, and the answer shows up when it's done.
 
 ## Working on it
 
 ```sh
-git clone https://github.com/andreasgpetersen/small-council
-cd small-council
+git clone https://github.com/andreasgpetersen/opencode-conclave
+cd opencode-conclave
 npm install
 npm run check
 npm test

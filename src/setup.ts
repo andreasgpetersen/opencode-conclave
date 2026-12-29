@@ -6,40 +6,41 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const conf =
-  process.env.COUNCIL_CONF ||
-  join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "opencode/council.conf")
-const script = fileURLToPath(new URL("../skill/scripts/council.sh", import.meta.url))
+  process.env.CONCLAVE_CONF ||
+  join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "opencode/conclave.conf")
+const script = fileURLToPath(new URL("../skill/scripts/conclave.sh", import.meta.url))
 
 const MAX_ADVISORS = 8
-const EFFORTS = ["low", "medium", "high"]
+const DEFAULT_EFFORT = "medium"
 
-const HOW_IT_WORKS = `You ask a question with /council. Each advisor you choose answers it alone, without seeing the others. The judge then checks and combines their answers, and your chat gives you the result.
+const HOW_IT_WORKS = `Advisors: each one answers your question alone, all at the same time. Pick at least two, ideally from different companies. More advisors use more tokens, and the judge starts when the last one is done.
 
-Advisors: all of them run on every question, so more advisors means slower and more usage. Three from different companies is a good start.
+Judge: checks the advisors' answers and writes the final one. Pick a model whose judgement you trust. It can be an advisor too.
 
-Judge: runs once at the end. Pick a fast, capable model.
+Effort: set for each model. Medium is the default.`
 
-Effort: how long each model thinks. Medium is the default. High is much slower.`
-
-type Picks = { advisors: string[]; judge: string | undefined; effort: string }
+type Picks = {
+  advisors: string[]
+  judge: string | undefined
+  efforts: Record<string, string>
+  /** Shown as the menu's title until the next key, because toasts end up behind the menu. */
+  note: string
+}
 
 function saved(): Picks {
-  const picks: Picks = { advisors: [], judge: undefined, effort: "medium" }
-  const efforts: string[] = []
+  const picks: Picks = { advisors: [], judge: undefined, efforts: {}, note: "" }
   let text = ""
   try {
     text = readFileSync(conf, "utf8")
   } catch {}
   for (const line of text.split("\n")) {
     const [key, value = ""] = line.trim().split(/\s+/)
-    const [model, effort = ""] = value.split("#")
+    if (key !== "judge" && key !== "advisor") continue
+    const [model, effort] = value.split("#")
     if (key === "judge") picks.judge = model
-    if (key !== "advisor") continue
-    picks.advisors.push(model)
-    if (EFFORTS.includes(effort)) efforts.push(effort)
+    else picks.advisors.push(model)
+    if (effort) picks.efforts[model] = effort
   }
-  // Models without the chosen level fall back to high, so any other level is the chosen one
-  if (efforts.length) picks.effort = efforts.find((effort) => effort !== "high") ?? "high"
   return picks
 }
 
@@ -96,7 +97,7 @@ function testAndSave(judge: string, advisors: string[]) {
 export async function setup(context: Context) {
   const { dialog, toast } = context.ui
   const start = await dialog.confirm({
-    title: "How the council works",
+    title: "How the conclave works",
     message: HOW_IT_WORKS,
     label: { confirm: "Choose models", cancel: "Cancel" },
   })
@@ -107,108 +108,109 @@ export async function setup(context: Context) {
   const models = choices(context, location)
   const byID = new Map(models.map((model) => [model.id, model]))
 
-  // A reactive store, so the open menu redraws when something is marked
+  // A reactive store, so the open menu redraws when something changes
   const before = saved()
   const [picks, update] = context.storage.memory<Picks>("picks", { initial: before })
   update((draft) => {
     draft.advisors = before.advisors.filter((id) => byID.has(id))
     draft.judge = before.judge && byID.has(before.judge) ? before.judge : undefined
-    draft.effort = before.effort
+    draft.efforts = before.efforts
+    draft.note = ""
   })
 
-  const warn = (message: string) => toast.show({ message, variant: "warning" })
+  /** The chosen effort, or undefined when the model has no such level and uses its own default. */
+  const effort = (id: string) => {
+    const levels = byID.get(id)?.efforts ?? []
+    return [picks.efforts[id], DEFAULT_EFFORT].find((level) => levels.includes(level))
+  }
+  const withEffort = (id: string) => (effort(id) ? `${id}#${effort(id)}` : id)
+  const role = (id: string) =>
+    [picks.advisors.includes(id) && "advisor", picks.judge === id && "judge"].filter(Boolean).join(" + ")
+
+  const note = (message: string) =>
+    update((draft) => {
+      draft.note = message
+    })
   const toggleAdvisor = (id: string) => {
     const marked = picks.advisors.includes(id)
-    if (!marked && picks.advisors.length >= MAX_ADVISORS) return warn(`At most ${MAX_ADVISORS} advisors`)
+    if (!marked && picks.advisors.length >= MAX_ADVISORS) return note(`At most ${MAX_ADVISORS} advisors`)
     update((draft) => {
       draft.advisors = marked ? draft.advisors.filter((other) => other !== id) : [...draft.advisors, id]
+      draft.note = ""
     })
   }
-  const nextEffort = () => {
+  const toggleJudge = (id: string) =>
     update((draft) => {
-      draft.effort = EFFORTS[(EFFORTS.indexOf(draft.effort) + 1) % EFFORTS.length]
+      draft.judge = draft.judge === id ? undefined : id
+      draft.note = ""
     })
-    if (picks.effort === "high") warn("High effort can take several times longer. Medium is enough for most questions.")
+  const nextEffort = (id: string) => {
+    const levels = byID.get(id)?.efforts ?? []
+    if (!role(id)) return note("Pick this model first, then set its effort")
+    if (!levels.length) return note("This model has no effort setting")
+    const next = levels[(levels.indexOf(effort(id) ?? "") + 1) % levels.length]
+    update((draft) => {
+      draft.efforts[id] = next
+      draft.note = ""
+    })
   }
 
+  let current: string | undefined
   while (true) {
-    let current: string | undefined
-    while (true) {
-      let save = false
-      const choice = await dialog.select<string>({
-        get title() {
-          const judge = picks.judge ? byID.get(picks.judge)?.title : undefined
-          return `Council: ${picks.advisors.length} advisors, judge: ${judge ?? "none"}`
-        },
-        current,
-        get options() {
-          return models.map((model) => ({
+    let save = false
+    const choice = await dialog.select<string>({
+      get title() {
+        const count = picks.advisors.length
+        const judge = picks.judge ? byID.get(picks.judge)?.title : "none"
+        return picks.note || `${count} ${count === 1 ? "advisor" : "advisors"}, judge: ${judge}`
+      },
+      current,
+      get options() {
+        return models.map((model) => {
+          const picked = role(model.id)
+          const label = [picked, effort(model.id)].filter(Boolean).join(", ")
+          return {
             value: model.id,
-            title: `${picks.advisors.includes(model.id) ? "[x]" : "[ ]"} ${model.title}${picks.judge === model.id ? " (judge)" : ""}`,
-            description: model.price,
+            title: picked ? `[x] ${model.title}  (${label})` : `[ ] ${model.title}`,
+            description: picked ? undefined : model.price,
             category: model.category,
-          }))
+          }
+        })
+      },
+      // A bound key can't be typed in the search field, so pick letters that model names rarely use
+      actions: [
+        { bind: "space", title: "Advisor", onTrigger: toggleAdvisor },
+        { bind: "j", title: "Judge", onTrigger: toggleJudge },
+        { bind: "tab", title: "Effort", onTrigger: nextEffort },
+        {
+          bind: "enter",
+          title: "Save",
+          selection: "none",
+          onTrigger: () => {
+            save = true
+            dialog.clear()
+          },
         },
-        // A bound key can't be typed in the search field, so pick letters that model names rarely use
-        get actions() {
-          return [
-            {
-              bind: "space",
-              title: "Advisor",
-              onTrigger: (id: string) => {
-                current = id
-                toggleAdvisor(id)
-              },
-            },
-            {
-              bind: "j",
-              title: "Judge",
-              onTrigger: (id: string) => {
-                current = id
-                update((draft) => {
-                  draft.judge = id
-                })
-              },
-            },
-            {
-              bind: "enter",
-              title: "Save",
-              side: "right" as const,
-              selection: "none" as const,
-              onTrigger: () => {
-                save = true
-                dialog.clear()
-              },
-            },
-            {
-              bind: "ctrl+e",
-              title: `Effort: ${picks.effort}${picks.effort === "high" ? " (slow)" : ""}`,
-              selection: "none" as const,
-              onTrigger: nextEffort,
-            },
-          ]
-        },
-      })
-      if (choice === undefined && !save) return
-      current = choice ?? current
-      if (picks.advisors.length < 2) warn("Mark at least 2 advisors with space")
-      else if (!picks.judge) warn("Pick a judge with j. It combines the answers, so a fast model works well")
-      else break
+      ],
+    })
+    if (choice === undefined && !save) return
+    current = choice
+    // Enter always closes the menu, so open it again when something is missing
+    const missing =
+      picks.advisors.length < 2 ? "Pick at least 2 advisors with space" : !picks.judge ? "Pick a judge with j" : ""
+    if (missing) {
+      note(missing)
+      continue
     }
 
-    // Not every model has every effort level
-    const withEffort = (id: string) => {
-      const effort = [picks.effort, "high"].find((level) => byID.get(id)?.efforts.includes(level))
-      return effort ? `${id}#${effort}` : id
-    }
-    toast.show({ message: "Testing the council models...", variant: "info", duration: 10000 })
+    toast.show({ message: "Testing the conclave models...", variant: "info", duration: 10000 })
     const result = await testAndSave(withEffort(picks.judge!), picks.advisors.map(withEffort))
     if (result.ok) {
-      toast.show({ title: "Council saved", message: "Try /council <question>", variant: "success", duration: 10000 })
+      toast.show({ title: "Conclave saved", message: "Try /conclave <question>", variant: "success", duration: 10000 })
       return
     }
     const retry = await dialog.confirm({
-      title: "Council not saved",
+      title: "Conclave not saved",
       message: result.output,
       label: { confirm: "Change models", cancel: "Close" },
     })

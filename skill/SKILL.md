@@ -1,26 +1,26 @@
 ---
-name: Council
-description: Get independent advice from the strongest models the user is logged into, merged by a judge model. Works for any question: decisions, plans, writing, research or code review. Always use it when a message starts with /council or /council-pr-review, and when the user says "council", "counsel", "ask the council", "second opinion" or "what do the other models think", or wants to set up or change the council models. It is slow and uses several top models, so do not run it unasked; suggest it for hard-to-reverse decisions.
+name: Conclave
+description: Get independent advice from the strongest models the user is logged into, merged by a judge model. Works for any question: decisions, plans, writing, research or code review. Always use it when a message starts with /conclave or /conclave-pr-review, and when the user says "conclave", "council", "counsel", "ask the council", "second opinion" or "what do the other models think", or wants to set up or change the conclave models. It is slow and uses several top models, so do not run it unasked; suggest it for hard-to-reverse decisions.
 ---
 
-# Council
+# Conclave
 
 Each advisor model studies the problem on its own with read-only tools. A judge model checks and merges their answers into the final answer, and you pass it on.
 
 ## Setup
 
-Do this before anything else if `~/.config/opencode/council.conf` does not exist, and whenever the user wants to change the lineup. Never pick models for the user.
+Do this before anything else if `~/.config/opencode/conclave.conf` does not exist, and whenever the user wants to change the lineup. Never pick models for the user.
 
-In the terminal, tell the user to run `/council-setup`, which opens a menu to pick, test and save the models, and to say when they are done. Then end your turn. When they are back, check that the config file exists and continue with what they originally asked.
+In the terminal, tell the user to run `/conclave-setup`, which opens a menu to pick, test and save the models, and to say when they are done. Then end your turn. When they are back, check that the config file exists and continue with what they originally asked.
 
 If the user is not in the terminal, the command is missing, or they ask you to do it in chat, follow `setup.md` in this skill's directory.
 
 ## Run
 
 What to send:
-- **A question** (`/council <anything>`): that question, on any topic.
-- **No question** (`/council` alone): the open decision in this conversation. If there is no obvious one, ask what to send in one line. Never start a council on a guess.
-- **A code review** (`/council-pr-review`, or asked in their own words): see below.
+- **A question** (`/conclave <anything>`): that question, on any topic.
+- **No question** (`/conclave` alone): the open decision in this conversation. If there is no obvious one, ask what to send in one line. Never start a conclave on a guess.
+- **A code review** (`/conclave-pr-review`, or asked in their own words): see below.
 
 ### Code review
 
@@ -48,23 +48,23 @@ Give the advisors the commit messages as the intent. Unless the user set a focus
    Advisors can read the project directory and temp folders. Copy anything else they need to a temp folder.
 
    Keep your own opinion out unless the user wants a specific plan reviewed, so you do not steer the advisors. Never include secrets or personal data, because the brief goes to several companies.
-2. Say in one short sentence what you are asking the council, such as "Asking the council which repo to port first." Do not list the models.
+2. Say in one short sentence what you are asking the conclave, such as "Asking the conclave which repo to port first." Do not list the models.
 3. Run it from the project directory with the shell tool in the foreground, with `timeout: 600000`. That keeps the chat marked as working. Do not combine it with other commands:
 
    ```sh
-   bash <this skill's directory>/scripts/council.sh <brief.md>
+   bash <this skill's directory>/scripts/conclave.sh <brief.md>
    ```
 
-   The terminal shows progress, and `/council-watch` shows every model working side by side. After 10 minutes the command moves to the background. If that happens, end your turn, and you are notified when it finishes.
+   The terminal shows progress, and `/conclave-watch` shows every model working side by side. After 10 minutes the command moves to the background. If that happens, end your turn, and you are notified when it finishes.
 
 ## Report back
 
 The judge has already checked the claims and written the final answer. Your job is to pass it on right away.
 
-- Reply with everything between `<council-answer>` and `</council-answer>` exactly as it is, including the `■■■` lines, and without the tags. Write nothing before it.
+- Reply with everything between `<conclave-answer>` and `</conclave-answer>` exactly as it is, including the first and last `───` lines, and without the tags. Write nothing before it.
 - Do not open files, run commands, check findings or rewrite anything first. That repeats the judge's work and keeps the user waiting.
-- If something said earlier in this conversation changes the outcome, add at most two sentences after the last `■■■` line. Otherwise add nothing.
+- If something said earlier in this conversation changes the outcome, add at most two sentences below the "End of conclave" line. Otherwise add nothing.
 
-If the script reports a failure instead, say what failed and suggest `/council-setup`. If the advisors answered but the judge failed, read their answers from the "Full answers" folder and summarise them yourself.
+If the script reports a failure instead, say what failed and suggest `/conclave-setup`. If the advisors answered but the judge failed, read their answers from the "Full answers" folder and summarise them yourself.
 
-Do not change code based on the council until the user agrees, unless they already asked you to apply the result. Check each finding in the code at that point, just before you fix it.
+Do not change code based on the conclave until the user agrees, unless they already asked you to apply the result. Check each finding in the code at that point, just before you fix it.

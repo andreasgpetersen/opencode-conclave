@@ -1,13 +1,14 @@
 {
-  "name": "small-council",
+  "name": "opencode-conclave",
   "version": "0.1.0",
   "description": "Ask several AI models the same question in OpenCode and get one checked answer back",
   "license": "MIT",
   "author": "andreasgpetersen",
-  "repository": "github:andreasgpetersen/small-council",
+  "repository": "github:andreasgpetersen/opencode-conclave",
   "keywords": [
     "opencode",
     "opencode-plugin",
+    "conclave",
     "council",
     "code-review"
   ],
@@ -22,7 +23,7 @@
   ],
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "bash test/council.test.sh"
+    "test": "bash test/conclave.test.sh"
   },
   "devDependencies": {
     "@opencode/plugin": "^2.6.7",

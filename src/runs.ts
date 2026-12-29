@@ -2,9 +2,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
-// council.sh writes one status file per council, named after the chat that started it
+// conclave.sh writes one status file per conclave, named after the chat that started it
 
-const folder = join(process.env.XDG_STATE_HOME || join(homedir(), ".local/state"), "opencode/council")
+const folder = join(process.env.XDG_STATE_HOME || join(homedir(), ".local/state"), "opencode/conclave")
 
 export type Member = {
   id: string
@@ -76,8 +76,8 @@ function load(name: string): Run {
   return { sessionID: name.split(".")[0], started: run.started, live, time: clock(end - run.started), advisors, judge }
 }
 
-/** The running councils and the latest finished one of every chat. */
-export function councils(): Run[] {
+/** The running conclaves and the latest finished one of every chat. */
+export function conclaves(): Run[] {
   if (!existsSync(folder)) return []
   return readdirSync(folder).flatMap((name) => {
     try {

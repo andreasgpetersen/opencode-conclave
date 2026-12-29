@@ -5,7 +5,7 @@ import { createMemo, createSignal, For, Index, Match, onCleanup, Show, Switch } 
 import type { Member, Run } from "./runs"
 import type { Part, Transcripts } from "./transcripts"
 
-export const WATCH = "council.watch"
+export const WATCH = "conclave.watch"
 
 // Advisors turn green, the judge has its own color, failures are red
 function color(theme: Context["theme"], member: Member) {
@@ -30,7 +30,7 @@ export function Bar(props: { context: Context; run: Run }) {
       paddingBottom={1}
       onMouseUp={() => props.context.ui.panel.open(WATCH, { presentation: "fullscreen" })}
     >
-      <text fg={theme.text.base}>Council</text>
+      <text fg={theme.text.base}>Conclave</text>
       <For each={props.run.advisors}>{block}</For>
       <text fg={theme.text.faint}>›</text>
       {block(props.run.judge)}
@@ -38,7 +38,7 @@ export function Bar(props: { context: Context; run: Run }) {
         {done() < props.run.advisors.length ? `${done()} of ${props.run.advisors.length} advisors done` : "judge is combining the answers"}
         {` · ${props.run.time}`}
       </text>
-      <text fg={theme.text.muted}>/council-watch to follow along</text>
+      <text fg={theme.text.muted}>/conclave-watch to follow along</text>
     </box>
   )
 }
@@ -142,7 +142,7 @@ export function Watch(props: { context: Context; panel: PanelInput; run: Run | u
     <box flexGrow={1} minHeight={0} paddingTop={1}>
       <box flexShrink={0} flexDirection="row" justifyContent="space-between" paddingLeft={2} paddingRight={2} paddingBottom={1}>
         <text fg={theme.text.base}>
-          <b>Council</b> {props.run ? `${props.run.live ? "working" : "finished"} · ${props.run.time}` : ""}
+          <b>Conclave</b> {props.run ? `${props.run.live ? "working" : "finished"} · ${props.run.time}` : ""}
         </text>
         <text fg={theme.text.muted}>esc to close</text>
       </box>
@@ -150,7 +150,7 @@ export function Watch(props: { context: Context; panel: PanelInput; run: Run | u
         when={props.run}
         fallback={
           <text fg={theme.text.muted} paddingLeft={2}>
-            No council in this chat yet. Start one with /council and a question.
+            No conclave in this chat yet. Start one with /conclave and a question.
           </text>
         }
       >

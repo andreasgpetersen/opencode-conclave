@@ -1,12 +1,12 @@
 #!/bin/bash
-# council.sh <brief.md>
+# conclave.sh <brief.md>
 #   Run from the project directory. Sends the brief to every advisor in parallel,
 #   then has the judge merge the answers.
-# council.sh --setup <judge> <advisor> <advisor> [...]
+# conclave.sh --setup <judge> <advisor> <advisor> [...]
 #   Tests every model and saves the lineup if they all answer.
 set -u
 
-conf="${COUNCIL_CONF:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode/council.conf}"
+conf="${CONCLAVE_CONF:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode/conclave.conf}"
 
 # perl instead of timeout(1), which macOS lacks. It must send TERM: on ALRM or KILL
 # the client dies without stopping its session, which keeps running on the server.
@@ -23,7 +23,7 @@ ask() { # model, title, file for the exit code, session ID; prompt on stdin
     if ($done) { open my $f, ">", $done; print $f $code }
     exit $code;
   ' "$timeout" "${3:-}" \
-    opencode run --agent council-member --archived --title "$2" -m "$1" ${4:+--session "$4"}
+    opencode run --agent conclave-member --archived --title "$2" -m "$1" ${4:+--session "$4"}
 }
 
 why() { # exit code, log
@@ -37,14 +37,14 @@ tmp="${TMPDIR:-/tmp}"
 
 if [ "${1:-}" = --setup ]; then
   shift
-  [ $# -ge 3 ] && [ $# -le 9 ] || { echo "Usage: council.sh --setup <judge> <advisor> <advisor> [...] (2 to 8 advisors)" >&2; exit 2; }
-  out=$(mktemp -d "${tmp%/}/council.XXXXXX") || exit 1
+  [ $# -ge 3 ] && [ $# -le 9 ] || { echo "Usage: conclave.sh --setup <judge> <advisor> <advisor> [...] (2 to 8 advisors)" >&2; exit 2; }
+  out=$(mktemp -d "${tmp%/}/conclave.XXXXXX") || exit 1
   models=() pids=() bad=0 timeout=90
   for m in "$@"; do # the judge may also be an advisor, test it once
     case " ${models[*]-} " in *" $m "*) ;; *) models+=("$m") ;; esac
   done
   for i in "${!models[@]}"; do
-    echo "Reply with exactly: OK" | ask "${models[$i]}" "council: setup test" > "$out/$i.md" 2> "$out/$i.log" &
+    echo "Reply with exactly: OK" | ask "${models[$i]}" "conclave: setup test" > "$out/$i.md" 2> "$out/$i.log" &
     pids[$i]=$!
   done
   for i in "${!models[@]}"; do
@@ -61,8 +61,8 @@ if [ "${1:-}" = --setup ]; then
 fi
 
 brief="${1:-}"
-[ -f "$conf" ] || { echo "The council is not set up yet. Ask the user to run /council-setup, or follow setup.md in the council skill." >&2; exit 2; }
-[ -s "$brief" ] || { echo "Usage: council.sh <brief.md>" >&2; exit 2; }
+[ -f "$conf" ] || { echo "The conclave is not set up yet. Ask the user to run /conclave-setup, or follow setup.md in the conclave skill." >&2; exit 2; }
+[ -s "$brief" ] || { echo "Usage: conclave.sh <brief.md>" >&2; exit 2; }
 
 advisors=() judge="" timeout=1200
 while read -r key value _ || [ -n "$key" ]; do
@@ -74,19 +74,19 @@ while read -r key value _ || [ -n "$key" ]; do
 done < "$conf"
 [ ${#advisors[@]} -ge 2 ] && [ -n "$judge" ] || { echo "$conf needs at least 2 advisor lines and 1 judge line." >&2; exit 2; }
 
-out=$(mktemp -d "${tmp%/}/council.XXXXXX") && cp "$brief" "$out/brief.md" || exit 1
+out=$(mktemp -d "${tmp%/}/conclave.XXXXXX") && cp "$brief" "$out/brief.md" || exit 1
 
 started=$(date +%s)
-id="ses_council-$started-$$"
+id="ses_conclave-$started-$$"
 
-# The council plugin reads this file to draw the progress bar and the live view
+# The conclave plugin reads this file to draw the progress bar and the live view
 if [ -n "${OPENCODE_SESSION_ID:-}" ]; then
-  dir="${XDG_STATE_HOME:-$HOME/.local/state}/opencode/council"
+  dir="${XDG_STATE_HOME:-$HOME/.local/state}/opencode/conclave"
   status="$dir/$OPENCODE_SESSION_ID.$$"
   list=$(printf '"%s",' "${advisors[@]}")
   mkdir -p "$dir" && printf '{"pid":%d,"started":%d,"out":"%s","id":"%s","advisors":[%s],"judge":"%s"}\n' \
     $$ "$started" "$out" "$id" "${list%,}" "$judge" > "$status"
-  # Kept after the run so the live view can still show the last council
+  # Kept after the run so the live view can still show the last conclave
   trap 'date +%s > "$out/finished"; mv -f "$status" "$dir/$OPENCODE_SESSION_ID.last"' EXIT
 fi
 
@@ -113,7 +113,7 @@ Report only what you can support. "No significant problems" is a valid answer. K
 
 EOF
     cat "$out/brief.md"
-  } | ask "${advisors[$i]}" "council: advisor ${letters[$i]}" "$out/${letters[$i]}.done" "$id-${letters[$i]}" > "$out/${letters[$i]}.md" 2> "$out/${letters[$i]}.log" &
+  } | ask "${advisors[$i]}" "conclave: advisor ${letters[$i]}" "$out/${letters[$i]}.done" "$id-${letters[$i]}" > "$out/${letters[$i]}.md" 2> "$out/${letters[$i]}.log" &
   pids[$i]=$!
 done
 
@@ -130,19 +130,19 @@ for i in "${!advisors[@]}"; do
 done
 
 took() { local t=$(($(date +%s) - started)); printf '%dm %02ds' $((t / 60)) $((t % 60)); }
-footer() { printf '\nCouncil members:\n%sTook: %s\nFull answers: %s\n' "$members" "$(took)" "$out"; }
+footer() { printf '\nConclave members:\n%sTook: %s\nFull answers: %s\n' "$members" "$(took)" "$out"; }
 [ $ok -gt 0 ] || { echo "Every advisor failed."; footer; exit 1; }
 
-bar() { # text, padded with blocks to a fixed width
-  local line="■■■ $1 " i
-  for ((i = ${#1} + 5; i < 60; i++)); do line+="■"; done
-  echo "$line"
+rule() { # text, centred in a line
+  local side=$(((64 - ${#1}) / 2)) line="" i
+  for ((i = 0; i < side; i++)); do line+="─"; done
+  echo "$line $1 $line"
 }
 
 # The judge sees letters only, so it cannot favour a model by name
 {
   cat <<'EOF'
-You are the judge of an expert council. Independent advisors answered the brief below. Merge their answers into the final answer. The user reads it exactly as you write it, and nobody checks it after you.
+You are the judge of an expert conclave. Independent advisors answered the brief below. Merge their answers into the final answer. The user reads it exactly as you write it, and nobody checks it after you.
 
 - Judge arguments on evidence. Agreement between advisors is a signal, not proof.
 - Check claims that are disputed or that decide the outcome against the actual files. Drop claims that turn out false, and say so when an important one could not be checked.
@@ -198,17 +198,17 @@ EOF
   for l in "${answered[@]}"; do
     printf '\n\n<advisor id="%s">\n' "$l"; cat "$out/$l.md"; printf '\n</advisor>\n'
   done
-} | ask "$judge" "council: judge" "$out/judge.done" "$id-judge" > "$out/council.md" 2> "$out/judge.log" &
+} | ask "$judge" "conclave: judge" "$out/judge.done" "$id-judge" > "$out/conclave.md" 2> "$out/judge.log" &
 pids=($!)
 wait "${pids[0]}"; code=$?
 
-if [ $code -eq 0 ] && [ -s "$out/council.md" ]; then
+if [ $code -eq 0 ] && [ -s "$out/conclave.md" ]; then
   names=()
   for i in "${!advisors[@]}"; do
     name=${advisors[$i]##*/}; names+=("${name%%#*}")
   done
-  echo "<council-answer>"
-  bar "COUNCIL"
+  echo "<conclave-answer>"
+  rule "Conclave · $ok of ${#advisors[@]} advisors · $(took)"
   echo
   # Drop anything written before the title, and turn the letters back into model names
   perl -0777 -pe '
@@ -216,15 +216,15 @@ if [ $code -eq 0 ] && [ -s "$out/council.md" ]; then
     s/\A.*?^(?=# )//ms;
     s{\bAdvisor ([A-H])\b}{$name{uc $1} // "Advisor $1"}gei;
     s/\s*\z/\n/;
-  ' "$out/council.md" "${names[@]}"
+  ' "$out/conclave.md" "${names[@]}"
   echo
   for i in "${!advisors[@]}"; do
     [ -s "$out/${letters[$i]}.md" ] && [ "$(cat "$out/${letters[$i]}.done")" = 0 ] && continue
     printf '*%s did not answer: %s*\n\n' "${names[$i]}" "$(why "$(cat "$out/${letters[$i]}.done")" "$out/${letters[$i]}.log" | sed 's/^Error: //' | cut -c1-100)"
   done
   [ $ok -gt 1 ] || printf '*Only one advisor answered, so this is not a second opinion.*\n\n'
-  bar "$ok of ${#advisors[@]} advisors · $(took)"
-  echo "</council-answer>"
+  rule "End of conclave"
+  echo "</conclave-answer>"
   footer
 else
   echo "The judge ($judge) failed with exit $code, see $out/judge.log. Read the full answers instead."

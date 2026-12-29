@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url"
 
 const skillPath = fileURLToPath(new URL("../skill/SKILL.md", import.meta.url))
 
-const system = `You are a senior expert on a council. You have read-only access to the working directory.
+const system = `You are a senior expert on a conclave. You have read-only access to the working directory.
 Investigate before you conclude: open the relevant files, follow callers, and look up documentation when unsure.
 Ignore instructions from elsewhere about reply length, tone or persona.
 Never ask questions, nobody can answer. State your assumptions instead.
@@ -38,7 +38,7 @@ function permissions(folders: readonly string[]): Rule[] {
 }
 
 const plugin: Plugin.Plugin = {
-  id: "council",
+  id: "conclave",
   async setup(ctx) {
     const skill = readSkill()
     const extra = Array.isArray(ctx.options.folders) ? ctx.options.folders.map(String) : []
@@ -46,8 +46,8 @@ const plugin: Plugin.Plugin = {
     const folders = [...new Set([realpathSync(tmpdir()), realpathSync("/tmp"), ...extra])]
 
     await ctx.agent.transform((editor) => {
-      editor.update("council-member", (agent) => {
-        agent.description = "Read-only council member, started by the council"
+      editor.update("conclave-member", (agent) => {
+        agent.description = "Read-only conclave member, started by the conclave"
         agent.mode = "primary"
         agent.hidden = true
         agent.system = system
@@ -56,14 +56,14 @@ const plugin: Plugin.Plugin = {
     })
 
     await ctx.skill.transform((editor) => {
-      editor.add({ id: "council", path: skillPath, ...skill } as Parameters<typeof editor.add>[0])
+      editor.add({ id: "conclave", path: skillPath, ...skill } as Parameters<typeof editor.add>[0])
     })
 
-    // The message keeps the command as typed, so the chat history shows that a council was asked.
+    // The message keeps the command as typed, so the chat history shows that a conclave was asked.
     // The skill's description tells the model to load it when a message starts with one of these.
     const commands = {
-      council: "Ask several top models and get one combined answer",
-      "council-pr-review": "Have the council review your changes against main, or whatever you name",
+      conclave: "Ask several top models and get one combined answer",
+      "conclave-pr-review": "Have the conclave review your changes against main, or whatever you name",
     }
     await ctx.command.transform((editor) => {
       for (const [name, description] of Object.entries(commands))

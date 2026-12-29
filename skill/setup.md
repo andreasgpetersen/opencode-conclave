@@ -1,4 +1,4 @@
-# Set up the council in chat
+# Set up the conclave in chat
 
 Show the list and wait for an answer.
 
@@ -26,11 +26,11 @@ Show the list and wait for an answer.
    - **Pay per use through OpenCode:** top models from labs not covered above
 
    Leave out `-fast` versions, aliases without a version, and models that are not for general chat. For the free ones, check the privacy section of https://opencode.ai/docs/zen and mark those that may use the data to improve the model.
-3. Suggest a lineup: three strong advisors from different labs, since models from one lab share blind spots, and a fast, capable judge. Every advisor runs on every question, so more advisors means slower. Ask in plain text, so the user can answer "ok" or something like "1, 4, 7, judge 2". Two to eight advisors work.
-4. Test and save the choice. Add `#medium` where the model has that variant, or `#high` if the user asks for it. Tell them high is much slower:
+3. Suggest a lineup: three strong advisors from different labs, since models from one lab share blind spots, and a judge with good judgement, which may also be an advisor. Advisors run at the same time, so more of them mainly means more tokens. Ask in plain text, so the user can answer "ok" or something like "1, 4, 7, judge 2". Two to eight advisors work.
+4. Test and save the choice. Add `#medium` where the model has that variant, unless the user asks for another level for that model:
 
    ```sh
-   bash <this skill's directory>/scripts/council.sh --setup <judge> <advisor> <advisor> [...]
+   bash <this skill's directory>/scripts/conclave.sh --setup <judge> <advisor> <advisor> [...]
    ```
 
    It saves only if every model answers. If one fails, tell the user why and ask for a replacement.

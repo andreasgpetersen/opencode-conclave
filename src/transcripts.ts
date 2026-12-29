@@ -21,7 +21,7 @@ export function transcripts(context: Context) {
     const key = (block: Block) => `${block.assistantMessageID}:${kind}:${block.ordinal}`
     return [
       context.data.on(`session.${kind}.started`, ({ data }) => {
-        if (data.sessionID.startsWith("ses_council-")) writing.set(key(data), "")
+        if (data.sessionID.startsWith("ses_conclave-")) writing.set(key(data), "")
       }),
       context.data.on(`session.${kind}.delta`, ({ data }) => {
         const text = writing.get(key(data))
