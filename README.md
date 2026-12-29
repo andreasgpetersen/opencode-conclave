@@ -128,7 +128,7 @@ Mine is the plain version: no roles and no debate rounds. You pick the models fr
 
 ## If something's off
 
-- **A model fails every time:** run `/conclave-setup` again. It tests every model and shows you the error.
+- **A model fails every time:** run `/conclave-setup` again. It tests every model and shows you the error. The free models have a small usage limit that every advisor and the judge draw from, so they can run out after a few questions.
 - **Advisors never search the web:** OpenCode asks which search provider to use the first time, and advisors can't answer that. Ask a normal chat to search for something once and pick a provider there.
 - **No progress bar or menu:** those only exist in the terminal. In the desktop app you can still ask the conclave, and it'll help you choose models in the chat.
 - **It takes longer than 10 minutes:** it moves to the background, and the answer shows up when it's done.

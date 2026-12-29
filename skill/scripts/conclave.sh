@@ -234,7 +234,7 @@ if [ $code -eq 0 ] && [ -s "$out/conclave.md" ]; then
   echo
   for i in "${!advisors[@]}"; do
     [ -s "$out/${letters[$i]}.md" ] && [ "$(cat "$out/${letters[$i]}.done")" = 0 ] && continue
-    printf '*%s did not answer: %s*\n\n' "${names[$i]}" "$(why "$(cat "$out/${letters[$i]}.done")" "$out/${letters[$i]}.log" | sed 's/^Error: //' | cut -c1-100)"
+    printf '*%s did not answer: %s*\n\n' "${names[$i]}" "$(why "$(cat "$out/${letters[$i]}.done")" "$out/${letters[$i]}.log" | sed 's/^Error: //; s/\. .*//; s/\.$//')"
   done
   [ $ok -gt 1 ] || printf '*Only one advisor answered, so this is not a second opinion.*\n\n'
   rule "End of conclave"

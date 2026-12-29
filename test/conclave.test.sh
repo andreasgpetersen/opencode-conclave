@@ -9,7 +9,7 @@ cat > "$work/bin/opencode" <<'EOF'
 while [ $# -gt 0 ]; do case "$1" in -m) model=$2; shift ;; --title) title=$2; shift ;; esac; shift; done
 prompt=$(cat)
 case "$model" in
-  */broken) echo "Error: no credits left" >&2; exit 1 ;;
+  */broken) echo "Error: no credits left. Go to example.com to buy more." >&2; exit 1 ;;
   */slow) echo $$ >> "$SLOW_PIDS"; exec sleep 30 ;;
   */search) echo "answer without search"; echo "Error: Cancelled a request for input this run cannot answer: Web search" >&2; exit 1 ;;
 esac
