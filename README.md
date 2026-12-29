@@ -1,4 +1,4 @@
-# opencode-council
+# small-council
 
 Ask a few different AI models the same question from inside [OpenCode](https://opencode.ai), and get one answer back.
 
@@ -6,14 +6,14 @@ Ask a few different AI models the same question from inside [OpenCode](https://o
 /council should we move our job queue from Redis to Postgres?
 ```
 
-Every model on your council digs into the question alone. Then a judge reads what they all said, checks the claims that matter, and your chat gives you the short version: what to do, why, what else was considered and what to do next.
+Every model on your council digs into the question alone. Then a judge reads what they all said, checks the claims that matter, and writes you the short version: what to do, why, what else was considered and what to do next.
 
 I use it for decisions that would be annoying to get wrong, and for code review. For "what's the flag to untar this again" it's a waste of everyone's time.
 
 ## Install
 
 ```sh
-opencode plugin add github:andreasgpetersen/opencode-council
+opencode plugin add github:andreasgpetersen/small-council
 ```
 
 Then open OpenCode and pick your models:
@@ -76,7 +76,7 @@ Changed your mind? Esc stops the lot.
 1. Your chat writes a brief with your question, the background and the files that matter. The advisors can't see your conversation, so this is all they get.
 2. All advisors start at the same time. They can read files and search the web, but they can't edit anything, run commands or see each other's answers.
 3. The judge gets the answers labelled A, B, C, so it can't go easy on its favourite. It opens the files to check anything that's disputed or that decides the outcome.
-4. Your chat reads the verdict and tells you whether it agrees. It knows things about your situation the council doesn't, so sometimes it won't.
+4. The judge writes the final answer and your chat passes it on as it is, between two `■■■` lines. If you said something earlier that changes the picture, your chat adds a note below.
 
 If a model fails or runs out of credit, the rest carry on and the last line of the answer tells you who was missing.
 
@@ -103,7 +103,7 @@ Worth knowing before you point it at something sensitive:
 {
   "plugins": [
     {
-      "package": "github:andreasgpetersen/opencode-council",
+      "package": "github:andreasgpetersen/small-council",
       "options": { "folders": ["~/code"] }
     }
   ]
@@ -131,8 +131,8 @@ Mine is the plain version: no roles and no debate rounds. You pick the models fr
 ## Working on it
 
 ```sh
-git clone https://github.com/andreasgpetersen/opencode-council
-cd opencode-council
+git clone https://github.com/andreasgpetersen/small-council
+cd small-council
 npm install
 npm run check
 npm test

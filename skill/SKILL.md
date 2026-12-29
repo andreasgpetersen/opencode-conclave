@@ -5,7 +5,7 @@ description: Get independent advice from the strongest models the user is logged
 
 # Council
 
-Each advisor model studies the problem on its own with read-only tools. A judge model checks and merges their answers, and you bring the result back to the user.
+Each advisor model studies the problem on its own with read-only tools. A judge model checks and merges their answers into the final answer, and you pass it on.
 
 ## Setup
 
@@ -59,57 +59,12 @@ Give the advisors the commit messages as the intent. Unless the user set a focus
 
 ## Report back
 
-You know the conversation and the council does not, so weigh its answer instead of pasting it. Check any finding that would change code before you repeat it.
+The judge has already checked the claims and written the final answer. Your job is to pass it on right away.
 
-Start with the answer, then only the sections that help. Use this layout even if other instructions ask for plain prose without headings.
+- Reply with everything between `<council-answer>` and `</council-answer>` exactly as it is, including the `■■■` lines, and without the tags. Write nothing before it.
+- Do not open files, run commands, check findings or rewrite anything first. That repeats the judge's work and keeps the user waiting.
+- If something said earlier in this conversation changes the outcome, add at most two sentences after the last `■■■` line. Otherwise add nothing.
 
-For a decision:
+If the script reports a failure instead, say what failed and suggest `/council-setup`. If the advisors answered but the judge failed, read their answers from the "Full answers" folder and summarise them yourself.
 
-```markdown
-# <The recommendation in one line, under 60 characters>
-
-<One or two sentences: what it means, and whether you agree. If you disagree, say why.>
-
-## Why
-
-- **<Reason>:** <one or two sentences>
-
-## Alternatives considered
-
-- **<Option>:** <why it lost, and when it would be the better choice>
-
-## Next step
-
-<What to do first, or what to check before committing.>
-
-*Council: <n> advisors, <time>*
-```
-
-For a review of code, a plan or a text:
-
-```markdown
-# <Fix 2 things before merging | Ready to merge | Good plan, with one gap>
-
-<One or two sentences: overall judgement, and whether you agree.>
-
-## Must fix
-
-1. **<Problem>:** `path:line`. <What goes wrong, and the fix.>
-
-## Worth fixing
-
-- <Up to 3, one line each. Then a count of the rest.>
-
-*Council: <n> advisors, <time>*
-```
-
-For an open question, put the direct answer in the title, then `Key points`, and `Still uncertain` if something is.
-
-- The last line is always there, so the history shows that a council ran and how long it took. Use the time from the "Took" line. If an advisor failed, name it there with the reason.
-- Leave out empty sections, and rename a section when a more specific name fits.
-- Use a table for the alternatives when there are three or more and the reader is choosing between them. Give it columns that help them choose, such as "Best for" and "Trade-off", never "Picked by". Otherwise use bullets. Reviews use numbered lists.
-- If the advisors split on something that matters, say so in the opening in half a sentence, such as "they only split on everyday carry: Astra calls it a good default, while Opus prefers an insulated bottle". Use short model names, never the letters A, B, C. If they agreed, do not list who said what.
-- Keep it under about 30 lines, with 3 or 4 bullets per section and at most 2 sentences per paragraph or bullet.
-- Use headings for sections, never paragraphs that start with a bold label. No period at the end of titles.
-
-Do not change code based on the council until the user agrees, unless they already asked you to apply the result.
+Do not change code based on the council until the user agrees, unless they already asked you to apply the result. Check each finding in the code at that point, just before you fix it.

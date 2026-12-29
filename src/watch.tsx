@@ -1,8 +1,9 @@
 /** @jsxImportSource @opentui/solid */
 import type { Context, PanelInput } from "@opencode/plugin/tui/context"
 import { SyntaxStyle } from "@opentui/core"
-import { createMemo, For, onCleanup, Show } from "solid-js"
+import { createMemo, createSignal, For, Index, Match, onCleanup, Show, Switch } from "solid-js"
 import type { Member, Run } from "./runs"
+import type { Part, Transcripts } from "./transcripts"
 
 export const WATCH = "council.watch"
 
@@ -42,29 +43,32 @@ export function Bar(props: { context: Context; run: Run }) {
   )
 }
 
-// One line per tool call, such as "read src/main.rs"
-function toolLine(part: { name: string; state: { input?: unknown } }) {
-  const input = part.state.input
-  const fields = input && typeof input === "object" ? (input as Record<string, unknown>) : {}
-  const value = fields.path ?? fields.pattern ?? fields.url ?? fields.query ?? ""
-  return `${part.name} ${value}`.replace(/\s+/g, " ")
-}
-
-function Column(props: { context: Context; member: Member; syntax: SyntaxStyle }) {
+function Column(props: { context: Context; member: Member; syntax: SyntaxStyle; transcripts: Transcripts }) {
   const theme = props.context.theme
-  const messages = props.context.data.session.message
-  const sync = () => messages.sync(props.member.id).catch(() => {}) // the session may not exist yet
-  sync()
-  const timer = setInterval(() => {
-    if (!messages.list(props.member.id)?.length) {
-      messages.invalidate(props.member.id)
-      sync()
-    }
-  }, 1500)
-  onCleanup(() => clearInterval(timer))
-  const parts = createMemo(() =>
-    (messages.list(props.member.id) ?? []).filter((m) => m.type === "assistant").flatMap((m) => m.content),
-  )
+  const [parts, setParts] = createSignal<Part[]>([])
+  const read = props.transcripts.follow(props.member.id)
+  let timer: ReturnType<typeof setTimeout>
+  let closed = false
+  async function refresh() {
+    const { state } = props.member
+    let loaded = false
+    if (state !== "waiting")
+      await read().then(
+        (next) => {
+          loaded = true
+          if (!closed) setParts(next)
+        },
+        () => {}, // the session may not exist yet
+      )
+    // Keep going until the finished transcript has been read
+    if (!closed && !(loaded && state !== "running" && state !== "waiting") && state !== "failed")
+      timer = setTimeout(refresh, 700)
+  }
+  void refresh()
+  onCleanup(() => {
+    closed = true
+    clearTimeout(timer)
+  })
   return (
     <box flexGrow={1} flexBasis={0} minWidth={0} border={["left"]} borderColor={theme.border.base} paddingLeft={1} paddingRight={1}>
       <box flexShrink={0} paddingBottom={1}>
@@ -76,43 +80,44 @@ function Column(props: { context: Context; member: Member; syntax: SyntaxStyle }
       <Show when={props.member.error}>
         <text fg={theme.text.feedback.error.base} flexShrink={0}>{props.member.error}</text>
       </Show>
-      <Show when={props.member.state === "running" && !parts().length}>
+      <Show when={props.member.state === "running" && !parts().some((part) => part.text)}>
         <text fg={theme.text.muted} flexShrink={0}>Thinking...</text>
       </Show>
       <scrollbox flexGrow={1} minHeight={0} stickyScroll stickyStart="bottom" verticalScrollbarOptions={{ visible: false }}>
-        <For each={parts()}>
-          {(part) => {
-            if (part.type === "tool")
-              return (
-                <text fg={theme.text.muted} wrapMode="none">
-                  {toolLine(part)}
-                </text>
-              )
-            // A function, because the text keeps growing while the model writes
-            const text = () => part.text.replace("[REDACTED]", "").trim()
-            return (
-              <Show when={text()}>
-                <Show when={part.type === "text"} fallback={<text fg={theme.text.faint}>{text()}</text>}>
+        {/* Index, not For: a part keeps its place while its text grows, so nothing is redrawn */}
+        <Index each={parts()}>
+          {(part) => (
+            <Show when={part().text}>
+              <Switch>
+                <Match when={part().kind === "tool"}>
+                  <text fg={theme.text.muted} wrapMode="none">
+                    {part().text}
+                  </text>
+                </Match>
+                <Match when={part().kind === "reasoning"}>
+                  <text fg={theme.text.faint}>{part().text}</text>
+                </Match>
+                <Match when={part().kind === "text"}>
                   <box paddingTop={1} paddingBottom={1} flexShrink={0}>
                     <markdown
-                      content={text()}
+                      content={part().text}
                       syntaxStyle={props.syntax}
                       fg={theme.text.base}
                       streaming={props.member.state === "running"}
                       conceal
                     />
                   </box>
-                </Show>
-              </Show>
-            )
-          }}
-        </For>
+                </Match>
+              </Switch>
+            </Show>
+          )}
+        </Index>
       </scrollbox>
     </box>
   )
 }
 
-export function Watch(props: { context: Context; panel: PanelInput; run: Run | undefined }) {
+export function Watch(props: { context: Context; panel: PanelInput; run: Run | undefined; transcripts: Transcripts }) {
   const theme = props.context.theme
   const syntax = SyntaxStyle.fromStyles(
     {
@@ -153,7 +158,7 @@ export function Watch(props: { context: Context; panel: PanelInput; run: Run | u
           <For each={ids().split(" ").filter(Boolean)}>
             {(id) => (
               <Show when={members().find((member) => member.id === id)}>
-                {(member) => <Column context={props.context} member={member()} syntax={syntax} />}
+                {(member) => <Column context={props.context} member={member()} syntax={syntax} transcripts={props.transcripts} />}
               </Show>
             )}
           </For>

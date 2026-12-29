@@ -12,7 +12,7 @@ case "$model" in
   */broken) echo "Error: no credits left" >&2; exit 1 ;;
   */slow) exec sleep 30 ;;
 esac
-if [ "$title" = "council: judge" ]; then printf '%s' "$prompt" > "$JUDGE_SAW"; echo "judged"; else echo "answer from $model"; fi
+if [ "$title" = "council: judge" ]; then printf '%s' "$prompt" > "$JUDGE_SAW"; printf "Let me check.\n# Judged\nAdvisor B was right\n"; else echo "answer from $model"; fi
 EOF
 chmod +x "$work/bin/opencode"
 export PATH="$work/bin:$PATH" COUNCIL_CONF="$work/new/council.conf" XDG_STATE_HOME="$work/state" JUDGE_SAW="$work/judge" TMPDIR="$work"
@@ -43,8 +43,10 @@ check "setup tests a judge who is also an advisor once" test "$(grep -c '^ok .*x
 
 lineup "advisor x/one" "advisor x/two" "judge x/judge"
 out=$(bash "$script" "$work/brief.md" 2>&1); code=$?
-check "returns the judge's answer" has "$out" "judged"
-check "reports the time" has "$out" "Took: 0m"
+check "returns the judge's answer" has "$out" "# Judged"
+check "reports the time" has "$out" "■■■ 2 of 2 advisors · 0m 0"
+check "drops chatter before the title" lacks "$out" "Let me check"
+check "shows model names, not letters" has "$out" "two was right"
 check "judge gets the brief" grep -qF "Tabs or spaces?" "$JUDGE_SAW"
 check "judge gets every answer" grep -qF "answer from x/two" "$JUDGE_SAW"
 check "judge gets letters for names" grep -qF '<advisor id="B">' "$JUDGE_SAW"
@@ -55,7 +57,8 @@ lineup "advisor x/one" "advisor x/broken" "judge x/judge"
 out=$(bash "$script" "$work/brief.md" 2>&1); code=$?
 check "carries on when an advisor fails" test $code -eq 0
 check "names the failed advisor" has "$out" "x/broken FAILED (Error: no credits left"
-check "warns when only one advisor answered" has "$out" "only one advisor answered"
+check "warns when only one advisor answered" has "$out" "Only one advisor answered"
+check "tells the user who did not answer" has "$out" "*broken did not answer: no credits left*"
 
 lineup "advisor x/one" "advisor x/slow" "judge x/judge" "timeout 2"
 out=$(bash "$script" "$work/brief.md" 2>&1)

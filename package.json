@@ -1,10 +1,10 @@
 {
-  "name": "@andreasgpetersen/opencode-council",
+  "name": "small-council",
   "version": "0.1.0",
   "description": "Ask several AI models the same question in OpenCode and get one checked answer back",
   "license": "MIT",
   "author": "andreasgpetersen",
-  "repository": "github:andreasgpetersen/opencode-council",
+  "repository": "github:andreasgpetersen/small-council",
   "keywords": [
     "opencode",
     "opencode-plugin",

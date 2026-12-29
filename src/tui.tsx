@@ -3,18 +3,21 @@ import type { Context } from "@opencode/plugin/tui/context"
 import { createSignal, For, Show } from "solid-js"
 import { councils, type Run } from "./runs"
 import { setup } from "./setup"
+import { transcripts } from "./transcripts"
 import { Bar, Watch, WATCH } from "./watch"
 
 export default {
   id: "council.tui",
   setup(context: Context) {
     const [runs, setRuns] = createSignal<Run[]>(councils())
+    const live = transcripts(context)
     let last = ""
     const timer = setInterval(() => {
       const next = councils()
       const text = JSON.stringify(next)
       if (text !== last) setRuns(next)
       last = text
+      if (!next.some((run) => run.live)) live.clear()
     }, 1000)
     const latest = (sessionID: string) =>
       runs()
@@ -33,7 +36,7 @@ export default {
       append: "session.panel",
       render: (panel) => (
         <Show when={panel.name === WATCH}>
-          <Watch context={context} panel={panel} run={latest(panel.sessionID)} />
+          <Watch context={context} panel={panel} run={latest(panel.sessionID)} transcripts={live} />
         </Show>
       ),
     })
@@ -65,6 +68,9 @@ export default {
         },
       ],
     }))
-    return () => clearInterval(timer)
+    return () => {
+      clearInterval(timer)
+      live.stop()
+    }
   },
 }
