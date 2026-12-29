@@ -1,0 +1,36 @@
+{
+  "name": "@andreasgpetersen/opencode-council",
+  "version": "0.1.0",
+  "description": "Ask several AI models the same question in OpenCode and get one checked answer back",
+  "license": "MIT",
+  "author": "andreasgpetersen",
+  "repository": "github:andreasgpetersen/opencode-council",
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "council",
+    "code-review"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/server.ts",
+    "./tui": "./src/tui.tsx"
+  },
+  "files": [
+    "src",
+    "skill"
+  ],
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "bash test/council.test.sh"
+  },
+  "devDependencies": {
+    "@opencode/plugin": "^2.6.7",
+    "@opencode/theme": "^2.6.7",
+    "@opentui/core": "^0.9.19",
+    "@opentui/solid": "^0.9.19",
+    "@types/node": "^26.6.12",
+    "solid-js": "^1.9.21",
+    "typescript": "^7.1.2"
+  }
+}

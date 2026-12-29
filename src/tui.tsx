@@ -1,0 +1,70 @@
+/** @jsxImportSource @opentui/solid */
+import type { Context } from "@opencode/plugin/tui/context"
+import { createSignal, For, Show } from "solid-js"
+import { councils, type Run } from "./runs"
+import { setup } from "./setup"
+import { Bar, Watch, WATCH } from "./watch"
+
+export default {
+  id: "council.tui",
+  setup(context: Context) {
+    const [runs, setRuns] = createSignal<Run[]>(councils())
+    let last = ""
+    const timer = setInterval(() => {
+      const next = councils()
+      const text = JSON.stringify(next)
+      if (text !== last) setRuns(next)
+      last = text
+    }, 1000)
+    const latest = (sessionID: string) =>
+      runs()
+        .filter((run) => run.sessionID === sessionID)
+        .sort((a, b) => b.started - a.started)[0]
+
+    context.ui.slot({
+      append: "session.composer.top",
+      render: (props) => (
+        <For each={runs().filter((run) => run.live && run.sessionID === props.sessionID)}>
+          {(run) => <Bar context={context} run={run} />}
+        </For>
+      ),
+    })
+    context.ui.slot({
+      append: "session.panel",
+      render: (panel) => (
+        <Show when={panel.name === WATCH}>
+          <Watch context={context} panel={panel} run={latest(panel.sessionID)} />
+        </Show>
+      ),
+    })
+
+    context.keymap.layer(() => ({
+      mode: "global",
+      commands: [
+        {
+          id: "council.setup",
+          title: "Set up council models",
+          group: "Council",
+          palette: true,
+          slash: { name: "council-setup" },
+          run: () =>
+            setup(context).catch((error) =>
+              context.ui.toast.show({ title: "Council setup failed", message: String(error), variant: "error" }),
+            ),
+        },
+        {
+          id: "council.watch",
+          title: "Watch the council work",
+          group: "Council",
+          palette: true,
+          slash: { name: "council-watch" },
+          run: () => {
+            if (!context.ui.panel.open(WATCH, { presentation: "fullscreen" }))
+              context.ui.toast.show({ message: "Open the chat where you asked the council first", variant: "info" })
+          },
+        },
+      ],
+    }))
+    return () => clearInterval(timer)
+  },
+}
