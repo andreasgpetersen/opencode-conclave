@@ -61,10 +61,11 @@ This is part of a real one, from a small test branch with bugs planted in it:
 
 ## While you wait
 
-Above the prompt there's one block per advisor, then one for the judge:
+A progress bar sits above the prompt, with one piece per advisor and the last one for the judge:
 
 ```
-Conclave ■■■ ■■■ □□□ › □□□ 2 of 3 advisors done · 0:41
+Conclave 2 of 3 advisors done · 0:41           /conclave-watch
+━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━ ────────────── ──────────────
 ```
 
 If you're nosy, run `/conclave-watch` (or click the bar). It puts all of them side by side so you can read along as they work. It's oddly fun to watch them disagree.

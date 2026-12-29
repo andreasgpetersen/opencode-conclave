@@ -4,13 +4,14 @@ import { createSignal, For, Show } from "solid-js"
 import { conclaves, type Run } from "./runs"
 import { setup } from "./setup"
 import { transcripts } from "./transcripts"
-import { Bar, Watch, WATCH } from "./watch"
+import { Bar, registerRule, Watch, WATCH } from "./watch"
 
 export default {
   id: "conclave.tui",
   setup(context: Context) {
     const [runs, setRuns] = createSignal<Run[]>(conclaves())
     const live = transcripts(context)
+    const unregisterRule = registerRule(context)
     let last = ""
     const timer = setInterval(() => {
       const next = conclaves()
@@ -71,6 +72,7 @@ export default {
     return () => {
       clearInterval(timer)
       live.stop()
+      unregisterRule()
     }
   },
 }

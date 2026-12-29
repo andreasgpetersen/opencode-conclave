@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/solid */
 import type { Context, PanelInput } from "@opencode/plugin/tui/context"
-import { SyntaxStyle } from "@opentui/core"
+import { BoxRenderable, SyntaxStyle } from "@opentui/core"
 import { createMemo, createSignal, For, Index, Match, onCleanup, Show, Switch } from "solid-js"
 import type { Member, Run } from "./runs"
 import type { Part, Transcripts } from "./transcripts"
@@ -17,30 +17,97 @@ function color(theme: Context["theme"], member: Member) {
 
 const label = { waiting: "waiting", running: "working", done: "done", failed: "failed", stopped: "stopped" }
 
-export function Bar(props: { context: Context; run: Run }) {
+const finished = (member: Member) => member.state !== "running" && member.state !== "waiting"
+
+// A line across the segment. While the model works, a short piece of it moves back and forth.
+function Segment(props: { context: Context; member: Member; tick: number }) {
   const theme = props.context.theme
-  const block = (member: Member) => (
-    <text fg={color(theme, member)}>{member.state === "waiting" || member.state === "running" ? "□□□" : "■■■"}</text>
-  )
-  const done = () => props.run.advisors.filter((m) => m.state !== "running").length
+  const left = () => {
+    const step = (props.tick * 5) % 150
+    return `${step <= 75 ? step : 150 - step}%` as const
+  }
   return (
-    <box
-      flexDirection="row"
-      gap={1}
-      paddingBottom={1}
-      onMouseUp={() => props.context.ui.panel.open(WATCH, { presentation: "fullscreen" })}
-    >
-      <text fg={theme.text.base}>Conclave</text>
-      <For each={props.run.advisors}>{block}</For>
-      <text fg={theme.text.faint}>›</text>
-      {block(props.run.judge)}
-      <text fg={theme.text.base}>
-        {done() < props.run.advisors.length ? `${done()} of ${props.run.advisors.length} advisors done` : "judge is combining the answers"}
-        {` · ${props.run.time}`}
-      </text>
-      <text fg={theme.text.muted}>/conclave-watch to follow along</text>
+    <box flexGrow={1} flexBasis={0} minWidth={1} height={1}>
+      <box
+        width="100%"
+        height={1}
+        border={["top"]}
+        borderStyle="heavy"
+        borderColor={finished(props.member) ? color(theme, props.member) : theme.border.base}
+      />
+      <Show when={props.member.state === "running"}>
+        <box
+          position="absolute"
+          top={0}
+          left={left()}
+          width="25%"
+          height={1}
+          border={["top"]}
+          borderStyle="heavy"
+          borderColor={color(theme, props.member)}
+        />
+      </Show>
     </box>
   )
+}
+
+export function Bar(props: { context: Context; run: Run }) {
+  const theme = props.context.theme
+  const [width, setWidth] = createSignal(0)
+  const [tick, setTick] = createSignal(0)
+  const timer = setInterval(() => setTick((n) => n + 1), 120)
+  onCleanup(() => clearInterval(timer))
+  // Finished advisors first, so the bar fills from the left
+  const segments = () => [
+    ...props.run.advisors.filter(finished),
+    ...props.run.advisors.filter((member) => !finished(member)),
+    props.run.judge,
+  ]
+  const done = () => props.run.advisors.filter(finished).length
+  const status = () =>
+    done() < props.run.advisors.length
+      ? `${done()} of ${props.run.advisors.length} advisors done`
+      : "judge is writing the answer"
+  return (
+    <box
+      paddingBottom={1}
+      onSizeChange={function () {
+        setWidth(this.width)
+      }}
+      onMouseUp={() => props.context.ui.panel.open(WATCH, { presentation: "fullscreen" })}
+    >
+      <box flexDirection="row" justifyContent="space-between">
+        <text fg={theme.text.base} wrapMode="none">
+          <b>Conclave</b> {status()} · {props.run.time}
+        </text>
+        <Show when={width() >= 64}>
+          <text fg={theme.text.muted} wrapMode="none">
+            /conclave-watch
+          </text>
+        </Show>
+      </box>
+      <box flexDirection="row" gap={1}>
+        <Index each={segments()}>
+          {(member) => <Segment context={props.context} member={member()} tick={tick()} />}
+        </Index>
+      </box>
+    </box>
+  )
+}
+
+/** Draws the ```conclave blocks around an answer as a line across the window. */
+export function registerRule(context: Context) {
+  return context.markdown.registerCodeBlockRenderer("conclave", (block) => {
+    return new BoxRenderable(context.renderer, {
+      width: "100%",
+      height: 1,
+      border: ["top"],
+      borderColor: context.theme.text.muted,
+      title: ` ${block.text.trim()} `,
+      titleColor: context.theme.text.base,
+      titleAlignment: "center",
+    })
+  })
 }
 
 function Column(props: { context: Context; member: Member; syntax: SyntaxStyle; transcripts: Transcripts }) {
@@ -138,8 +205,24 @@ export function Watch(props: { context: Context; panel: PanelInput; run: Run | u
   // Keyed by session ID, so the columns survive the once-a-second refresh
   const members = () => (props.run ? [...props.run.advisors, props.run.judge] : [])
   const ids = createMemo(() => members().map((member) => member.id).join(" "))
+  // Columns need room to be readable, so narrow windows get more than one row
+  const [width, setWidth] = createSignal(props.context.renderer.width)
+  const perRow = createMemo(() => Math.max(1, Math.floor(width() / 32)))
+  const rows = createMemo(() => {
+    const all = ids().split(" ").filter(Boolean)
+    return Array.from({ length: Math.ceil(all.length / perRow()) }, (_, row) =>
+      all.slice(row * perRow(), (row + 1) * perRow()),
+    )
+  })
   return (
-    <box flexGrow={1} minHeight={0} paddingTop={1}>
+    <box
+      flexGrow={1}
+      minHeight={0}
+      paddingTop={1}
+      onSizeChange={function () {
+        setWidth(this.width)
+      }}
+    >
       <box flexShrink={0} flexDirection="row" justifyContent="space-between" paddingLeft={2} paddingRight={2} paddingBottom={1}>
         <text fg={theme.text.base}>
           <b>Conclave</b> {props.run ? `${props.run.live ? "working" : "finished"} · ${props.run.time}` : ""}
@@ -154,15 +237,26 @@ export function Watch(props: { context: Context; panel: PanelInput; run: Run | u
           </text>
         }
       >
-        <box flexGrow={1} minHeight={0} flexDirection="row">
-          <For each={ids().split(" ").filter(Boolean)}>
-            {(id) => (
-              <Show when={members().find((member) => member.id === id)}>
-                {(member) => <Column context={props.context} member={member()} syntax={syntax} transcripts={props.transcripts} />}
-              </Show>
-            )}
-          </For>
-        </box>
+        <For each={rows()}>
+          {(row) => (
+            <box flexGrow={1} flexBasis={0} minHeight={0} flexDirection="row" paddingBottom={1}>
+              <For each={row}>
+                {(id) => (
+                  <Show when={members().find((member) => member.id === id)}>
+                    {(member) => (
+                      <Column
+                        context={props.context}
+                        member={member()}
+                        syntax={syntax}
+                        transcripts={props.transcripts}
+                      />
+                    )}
+                  </Show>
+                )}
+              </For>
+            </box>
+          )}
+        </For>
       </Show>
     </box>
   )

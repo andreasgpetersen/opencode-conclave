@@ -44,8 +44,8 @@ check "setup tests a judge who is also an advisor once" test "$(grep -c '^ok .*x
 lineup "advisor x/one" "advisor x/two" "judge x/judge"
 out=$(bash "$script" "$work/brief.md" 2>&1); code=$?
 check "returns the judge's answer" has "$out" "# Judged"
-check "reports the time" has "$out" "─ Conclave · 2 of 2 advisors · 0m 0"
-check "marks where the answer ends" has "$out" "─ End of conclave ─"
+check "reports the time" has "$out" "Conclave · 2 of 2 advisors · 0m 0"
+check "marks where the answer ends" has "$out" "End of conclave"
 check "drops chatter before the title" lacks "$out" "Let me check"
 check "shows model names, not letters" has "$out" "two was right"
 check "judge gets the brief" grep -qF "Tabs or spaces?" "$JUDGE_SAW"

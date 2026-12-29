@@ -61,9 +61,9 @@ Give the advisors the commit messages as the intent. Unless the user set a focus
 
 The judge has already checked the claims and written the final answer. Your job is to pass it on right away.
 
-- Reply with everything between `<conclave-answer>` and `</conclave-answer>` exactly as it is, including the first and last `───` lines, and without the tags. Write nothing before it.
+- Reply with everything between `<conclave-answer>` and `</conclave-answer>` exactly as it is, including the two ` ```conclave ` blocks, which the terminal draws as lines, and without the tags. Write nothing before it.
 - Do not open files, run commands, check findings or rewrite anything first. That repeats the judge's work and keeps the user waiting.
-- If something said earlier in this conversation changes the outcome, add at most two sentences below the "End of conclave" line. Otherwise add nothing.
+- If something said earlier in this conversation changes the outcome, add at most two sentences below the "End of conclave" block. Otherwise add nothing.
 
 If the script reports a failure instead, say what failed and suggest `/conclave-setup`. If the advisors answered but the judge failed, read their answers from the "Full answers" folder and summarise them yourself.
 
