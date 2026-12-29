@@ -72,13 +72,13 @@ export function Bar(props: { context: Context; run: Run }) {
       }}
       onMouseUp={() => props.context.ui.panel.open(WATCH, { presentation: "fullscreen" })}
     >
-      <box flexDirection="row" justifyContent="space-between">
+      <box flexDirection="row" gap={1}>
         <text fg={theme.text.base} wrapMode="none">
           <b>Conclave</b> {status()} · {props.run.time}
         </text>
-        <Show when={width() >= 64}>
+        <Show when={width() >= 80}>
           <text fg={theme.text.muted} wrapMode="none">
-            /conclave-watch
+            · /conclave-watch to follow along
           </text>
         </Show>
       </box>

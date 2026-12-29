@@ -64,7 +64,7 @@ This is part of a real one, from a small test branch with bugs planted in it:
 A progress bar sits above the prompt, with one piece per advisor and the last one for the judge:
 
 ```
-Conclave 2 of 3 advisors done · 0:41           /conclave-watch
+Conclave 2 of 3 advisors done · 0:41 · /conclave-watch to follow along
 ━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━ ────────────── ──────────────
 ```
 
