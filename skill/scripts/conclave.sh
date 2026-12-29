@@ -66,8 +66,8 @@ fi
 
 [ -f "$conf" ] || { echo "The conclave is not set up yet. Ask the user to run /conclave-setup, or follow setup.md in the conclave skill." >&2; exit 2; }
 if [ "${1:-}" = --new ]; then # advisors may read these folders, see src/server.ts
-  mkdir -p "${tmp%/}/opencode" && exec mktemp -d "${tmp%/}/opencode/conclave-XXXXXX"
-  exit 1
+  mkdir -p "${tmp%/}/opencode" && new=$(mktemp -d "${tmp%/}/opencode/conclave-XXXXXX") && cd "$new" && pwd -P
+  exit
 fi
 brief="${1:-}"
 [ -s "$brief" ] || { echo "Usage: conclave.sh <brief.md>" >&2; exit 2; }

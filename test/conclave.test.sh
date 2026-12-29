@@ -95,6 +95,6 @@ check "leaves ordinary words alone" has "$out" "an advisor a day"
 
 new=$(bash "$script" --new)
 check "makes a folder for the brief" test -d "$new"
-check "puts it where advisors may read" has "$new" "$work/opencode/conclave-"
+check "puts it where advisors may read" has "$new" "$(cd "$work" && pwd -P)/opencode/conclave-"
 check "cleans up after setup" test -z "$(ls -d "$work"/conclave.*/0.md 2>/dev/null)"
 exit $failed

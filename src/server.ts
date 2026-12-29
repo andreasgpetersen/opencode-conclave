@@ -34,8 +34,11 @@ function permissions(folders: readonly string[]): Rule[] {
     allow("grep"),
     allow("webfetch"),
     allow("websearch"),
-    // The folders conclave.sh --new makes for briefs and diffs, not the rest of the temp folder
-    allow("external_directory", join(realpathSync(tmpdir()), "opencode/conclave-*")),
+    // The folders conclave.sh --new makes for briefs and diffs, not the rest of the temp folder.
+    // macOS has two names for it, /var/... and /private/var/..., and models use both.
+    ...[tmpdir(), realpathSync(tmpdir())].map((temp) =>
+      allow("external_directory", join(temp, "opencode/conclave-*")),
+    ),
     ...folders.map((folder) =>
       allow("external_directory", `${folder.replace(/^~(?=\/|$)/, homedir()).replace(/\/+$/, "")}/*`),
     ),
