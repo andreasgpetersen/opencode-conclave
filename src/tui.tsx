@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/solid */
 import type { Context } from "@opencode/plugin/tui/context"
-import { createSignal, For, Show } from "solid-js"
+import { createSignal, Index, Show } from "solid-js"
 import { conclaves, type Run } from "./runs"
 import { setup } from "./setup"
 import { transcripts } from "./transcripts"
@@ -27,10 +27,11 @@ export default {
 
     context.ui.slot({
       append: "session.composer.top",
+      // Index keeps the bar in place when the clock changes, so its fade is not restarted
       render: (props) => (
-        <For each={runs().filter((run) => run.live && run.sessionID === props.sessionID)}>
-          {(run) => <Bar context={context} run={run} />}
-        </For>
+        <Index each={runs().filter((run) => run.live && run.sessionID === props.sessionID)}>
+          {(run) => <Bar context={context} run={run()} />}
+        </Index>
       ),
     })
     context.ui.slot({
