@@ -57,6 +57,7 @@ function load(name: string): Run {
     advisors: string[]
     judge: string
   }
+  if (!existsSync(run.out)) throw new Error("output is gone")
   const live = !name.endsWith(".last") && alive(run.pid)
   const member = (key: string, model: string, judge: boolean): Member => {
     const code = read(join(run.out, `${key}.done`))
@@ -72,7 +73,8 @@ function load(name: string): Run {
   const advisors = run.advisors.map((model, index) => member("ABCDEFGH"[index], model, false))
   const judge = member("judge", run.judge, true)
   if (judge.state === "running" && advisors.some((advisor) => advisor.state === "running")) judge.state = "waiting"
-  const end = Number(read(join(run.out, "finished"))) || Math.floor(Date.now() / 1000)
+  // The system clears old temp folders. Without its output there is nothing left to show.
+  const end = Number(read(join(run.out, "finished"))) || (live ? Math.floor(Date.now() / 1000) : run.started)
   return { sessionID: name.split(".")[0], started: run.started, live, time: clock(end - run.started), advisors, judge }
 }
 
@@ -83,7 +85,7 @@ export function conclaves(): Run[] {
     try {
       return [load(name)]
     } catch {
-      return [] // it finished between listing and reading
+      return [] // it finished between listing and reading, or its output is gone
     }
   })
 }

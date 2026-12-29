@@ -9,9 +9,9 @@ Each advisor model studies the problem on its own with read-only tools. A judge 
 
 ## Setup
 
-Do this before anything else if `~/.config/opencode/conclave.conf` does not exist, and whenever the user wants to change the lineup. Never pick models for the user.
+Do this when the script says the conclave is not set up yet, and whenever the user wants to change the lineup. Never pick models for the user.
 
-In the terminal, tell the user to run `/conclave-setup`, which opens a menu to pick, test and save the models, and to say when they are done. Then end your turn. When they are back, check that the config file exists and continue with what they originally asked.
+In the terminal, tell the user to run `/conclave-setup`, which opens a menu to pick, test and save the models, and to say when they are done. Then end your turn. When they are back, continue with what they originally asked.
 
 If the user is not in the terminal, the command is missing, or they ask you to do it in chat, follow `setup.md` in this skill's directory.
 
@@ -33,23 +33,28 @@ Anything the user writes after the command wins over that default. Read it as pl
 - `focus on security`: same changes, with that emphasis in the brief
 - a PR number or link: that PR
 
-Fetch first if the base is a remote branch. Save the diff to a temp file, and list untracked files in the brief if they belong to the change. If a branch other than the checked-out one is reviewed, say so in the brief, because the files on disk will not match the diff. If there is nothing to review, say so and stop. Ask only if you cannot tell what they mean.
+Fetch first if the base is a remote branch. Save the diff next to the brief, leaving out `.env` files, keys and other credentials, and list untracked files in the brief if they belong to the change. If a branch other than the checked-out one is reviewed, say so in the brief, because the files on disk will not match the diff. If there is nothing to review, say so and stop. Ask only if you cannot tell what they mean.
 
 Give the advisors the commit messages as the intent. Unless the user set a focus, ask for bugs, security problems, breaking changes, missing tests for risky code, and needless complexity. Never post the result anywhere unless the user asks.
 
 ### Steps
 
-1. Write a brief to a new temp file. Advisors cannot see this conversation, so include:
+1. Make a folder for the brief. This also checks that the conclave is set up:
+
+   ```sh
+   bash <this skill's directory>/scripts/conclave.sh --new
+   ```
+2. Write `brief.md` in that folder. Advisors cannot see this conversation, so include:
    - the question or the decision to make
    - the goal, constraints and what has been tried or ruled out
    - absolute paths to the files that matter
    - for a code review, the path to the saved diff, since advisors have no shell
 
-   Advisors can read the project directory and temp folders. Copy anything else they need to a temp folder.
+   Advisors can only read the project directory and this folder. Copy anything else they need into it.
 
    Keep your own opinion out unless the user wants a specific plan reviewed, so you do not steer the advisors. Never include secrets or personal data, because the brief goes to several companies.
-2. Say in one short sentence what you are asking the conclave, such as "Asking the conclave which repo to port first." Do not list the models.
-3. Run it from the project directory with the shell tool in the foreground, with `timeout: 600000`. That keeps the chat marked as working. Do not combine it with other commands:
+3. Say in one short sentence what you are asking the conclave, such as "Asking the conclave which repo to port first." Do not list the models.
+4. Run it from the project directory with the shell tool in the foreground, with `timeout: 600000`. That keeps the chat marked as working. Do not combine it with other commands:
 
    ```sh
    bash <this skill's directory>/scripts/conclave.sh <brief.md>

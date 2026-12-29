@@ -1,21 +1,23 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Runs conclave.sh against a fake `opencode`, so it needs no models and costs nothing.
 set -u
 script="$(cd "$(dirname "$0")/.." && pwd)/skill/scripts/conclave.sh"
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 mkdir "$work/bin"
 cat > "$work/bin/opencode" <<'EOF'
-#!/bin/bash
+#!/usr/bin/env bash
 while [ $# -gt 0 ]; do case "$1" in -m) model=$2; shift ;; --title) title=$2; shift ;; esac; shift; done
 prompt=$(cat)
 case "$model" in
   */broken) echo "Error: no credits left" >&2; exit 1 ;;
-  */slow) exec sleep 30 ;;
+  */slow) echo $$ >> "$SLOW_PIDS"; exec sleep 30 ;;
+  */search) echo "answer without search"; echo "Error: Cancelled a request for input this run cannot answer: Web search" >&2; exit 1 ;;
 esac
+if [ "$model" = x/untitled ]; then printf 'Run this first, an advisor a day:\n```sh\n# a comment\nls\n```\n'; exit; fi
 if [ "$title" = "conclave: judge" ]; then printf '%s' "$prompt" > "$JUDGE_SAW"; printf "Let me check.\n# Judged\nAdvisor B was right\n"; else echo "answer from $model"; fi
 EOF
 chmod +x "$work/bin/opencode"
-export PATH="$work/bin:$PATH" CONCLAVE_CONF="$work/new/conclave.conf" XDG_STATE_HOME="$work/state" JUDGE_SAW="$work/judge" TMPDIR="$work"
+export PATH="$work/bin:$PATH" CONCLAVE_CONF="$work/new/conclave.conf" XDG_STATE_HOME="$work/state" JUDGE_SAW="$work/judge" SLOW_PIDS="$work/slow" TMPDIR="$work"
 export OPENCODE_SESSION_ID=ses_test
 echo "Tabs or spaces?" > "$work/brief.md"
 
@@ -78,5 +80,21 @@ lineup "advisor x/slow" "advisor x/slow" "judge x/judge"
 bash "$script" "$work/brief.md" > /dev/null 2>&1 & pid=$!
 sleep 1; kill -TERM $pid; wait $pid; code=$?
 check "stops cleanly when cancelled" test $code -eq 143
-check "leaves no models running" bash -c '! pgrep -f "sleep 30"'
+gone() { local pid; for pid in $(cat "$SLOW_PIDS"); do ! kill -0 "$pid" 2>/dev/null || return 1; done; }
+check "had models to stop" test -s "$SLOW_PIDS"
+check "leaves no models running" gone
+
+lineup "advisor x/one" "advisor x/search" "judge x/judge"
+out=$(bash "$script" "$work/brief.md" 2>&1)
+check "keeps an answer when only web search was refused" has "$out" "2 of 2 advisors"
+
+lineup "advisor x/one" "advisor x/two" "judge x/untitled"
+out=$(bash "$script" "$work/brief.md" 2>&1)
+check "keeps an answer without a title whole" has "$out" "Run this first"
+check "leaves ordinary words alone" has "$out" "an advisor a day"
+
+new=$(bash "$script" --new)
+check "makes a folder for the brief" test -d "$new"
+check "puts it where advisors may read" has "$new" "$work/opencode/conclave-"
+check "cleans up after setup" test -z "$(ls -d "$work"/conclave.*/0.md 2>/dev/null)"
 exit $failed

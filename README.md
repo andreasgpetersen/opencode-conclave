@@ -1,5 +1,7 @@
 # opencode-conclave
 
+Version: v0.1.0
+
 Ask a few different AI models the same question from inside [OpenCode](https://opencode.ai), and get one answer back.
 
 ```
@@ -24,7 +26,7 @@ Then open OpenCode and pick your models:
 
 You'll see every model you have access to: your own logins, OpenCode's free ones and the pay-per-use ones. Space adds an advisor, `j` makes a model the judge, `Tab` changes its effort, Enter saves. Each model gets a tiny test message first, so you find out about an expired key now and not halfway through your first question.
 
-You need OpenCode 2.6 or newer, on macOS or Linux. On Windows, use WSL.
+You need OpenCode 2.6.7 or newer on macOS or Linux, with `bash` and `perl`, which nearly every system already has. On Windows, use WSL.
 
 ## Using it
 
@@ -70,12 +72,12 @@ Conclave 2 of 3 advisors done · 0:41 · /conclave-watch to follow along
 
 If you're nosy, run `/conclave-watch` (or click the bar). It puts all of them side by side so you can read along as they work. It's oddly fun to watch them disagree.
 
-Changed your mind? Esc stops the lot.
+Changed your mind? Esc in the chat stops the lot. In `/conclave-watch`, Esc only closes the view.
 
 ## How it works
 
 1. Your chat writes a brief with your question, the background and the files that matter. The advisors can't see your conversation, so this is all they get.
-2. All advisors start at the same time. They can read files and search the web, but they can't edit anything, run commands or see each other's answers.
+2. All advisors start at the same time. They can read files and look things up online, but they can't edit anything, run commands or see each other's answers.
 3. The judge gets the answers labelled A, B, C, so it can't go easy on its favourite. It opens the files to check anything that's disputed or that decides the outcome.
 4. The judge writes the final answer and your chat passes it on as it is, between a `Conclave` line and an `End of conclave` line. If you said something earlier that changes the picture, your chat adds a note below.
 
@@ -90,15 +92,16 @@ There isn't much code. The part that runs the models is [one shell script](skill
 - Pick a judge you trust. It has the last word, and it can be one of your advisors too.
 - Effort is set per model and starts at medium. Turn it up for the ones you want to think harder.
 
-Your choices end up in `~/.config/opencode/conclave.conf`, which is a plain text file you can edit.
+Your choices end up in `~/.config/opencode/conclave.conf` (or under `$XDG_CONFIG_HOME` if you set that), which is a plain text file you can edit.
 
 ## What it can read
 
 Worth knowing before you point it at something sensitive:
 
 - Your question and any files the advisors open go to **every company whose model you picked**. Some free models may train on what you send them.
-- Advisors can read the project you're in, plus your temp folders. Opening `.env` files is blocked. Searching inside them isn't, they're only told not to, so don't run it in a folder where that would hurt.
-- To let them read other folders too, add them in `~/.config/opencode/opencode.jsonc`:
+- Advisors can read the project you're in, plus the folder your chat makes for the brief. Opening `.env` files is blocked. Searching inside them isn't, they're only told not to.
+- Advisors can also open web pages. A malicious pull request could contain text that tricks one into putting what it read into a web address. So **don't review code from strangers in a folder with secrets in it**.
+- To let them read other folders too, find the conclave line under `plugins` in `~/.config/opencode/opencode.jsonc` and replace it with this:
 
 ```jsonc
 {
@@ -126,6 +129,7 @@ Mine is the plain version: no roles and no debate rounds. You pick the models fr
 ## If something's off
 
 - **A model fails every time:** run `/conclave-setup` again. It tests every model and shows you the error.
+- **Advisors never search the web:** OpenCode asks which search provider to use the first time, and advisors can't answer that. Ask a normal chat to search for something once and pick a provider there.
 - **No progress bar or menu:** those only exist in the terminal. In the desktop app you can still ask the conclave, and it'll help you choose models in the chat.
 - **It takes longer than 10 minutes:** it moves to the background, and the answer shows up when it's done.
 

@@ -1,7 +1,9 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # conclave.sh <brief.md>
 #   Run from the project directory. Sends the brief to every advisor in parallel,
 #   then has the judge merge the answers.
+# conclave.sh --new
+#   Makes a folder for the brief and prints its path.
 # conclave.sh --setup <judge> <advisor> <advisor> [...]
 #   Tests every model and saves the lineup if they all answer.
 set -u
@@ -40,6 +42,8 @@ if [ "${1:-}" = --setup ]; then
   [ $# -ge 3 ] && [ $# -le 9 ] || { echo "Usage: conclave.sh --setup <judge> <advisor> <advisor> [...] (2 to 8 advisors)" >&2; exit 2; }
   out=$(mktemp -d "${tmp%/}/conclave.XXXXXX") || exit 1
   models=() pids=() bad=0 timeout=90
+  trap 'rm -rf "$out"' EXIT
+  trap 'trap - TERM INT; kill "${pids[@]}" 2>/dev/null; wait; exit 143' TERM INT
   for m in "$@"; do # the judge may also be an advisor, test it once
     case " ${models[*]-} " in *" $m "*) ;; *) models+=("$m") ;; esac
   done
@@ -60,8 +64,12 @@ if [ "${1:-}" = --setup ]; then
   exit
 fi
 
-brief="${1:-}"
 [ -f "$conf" ] || { echo "The conclave is not set up yet. Ask the user to run /conclave-setup, or follow setup.md in the conclave skill." >&2; exit 2; }
+if [ "${1:-}" = --new ]; then # advisors may read these folders, see src/server.ts
+  mkdir -p "${tmp%/}/opencode" && exec mktemp -d "${tmp%/}/opencode/conclave-XXXXXX"
+  exit 1
+fi
+brief="${1:-}"
 [ -s "$brief" ] || { echo "Usage: conclave.sh <brief.md>" >&2; exit 2; }
 
 advisors=() judge="" timeout=1200
@@ -121,6 +129,11 @@ ok=0 members="" answered=()
 for i in "${!advisors[@]}"; do
   wait "${pids[$i]}"; code=$?
   l=${letters[$i]}
+  # Web search asks for a provider the first time. Nobody can answer here, so OpenCode skips
+  # the search and reports a failure, even when the advisor went on to answer.
+  if [ $code -eq 1 ] && [ -s "$out/$l.md" ] && grep -aq 'Cancelled a request for input' "$out/$l.log"; then
+    code=0; printf 0 > "$out/$l.done"
+  fi
   if [ $code -eq 0 ] && [ -s "$out/$l.md" ]; then
     ok=$((ok + 1)); answered+=("$l"); members+="- $l: ${advisors[$i]}"$'\n'
   else
@@ -192,6 +205,9 @@ EOF
 } | ask "$judge" "conclave: judge" "$out/judge.done" "$id-judge" > "$out/conclave.md" 2> "$out/judge.log" &
 pids=($!)
 wait "${pids[0]}"; code=$?
+if [ $code -eq 1 ] && [ -s "$out/conclave.md" ] && grep -aq 'Cancelled a request for input' "$out/judge.log"; then
+  code=0; printf 0 > "$out/judge.done"
+fi
 
 if [ $code -eq 0 ] && [ -s "$out/conclave.md" ]; then
   names=()
@@ -201,11 +217,18 @@ if [ $code -eq 0 ] && [ -s "$out/conclave.md" ]; then
   echo "<conclave-answer>"
   rule "Conclave · $ok of ${#advisors[@]} advisors · $(took)"
   echo
-  # Drop anything written before the title, and turn the letters back into model names
+  # Drop anything before the title, but not when the only "# " is a comment in a code block.
+  # Then turn the letters back into model names.
   perl -0777 -pe '
     BEGIN { $n = 0; %name = map { (A..H)[$n++] => $_ } splice @ARGV, 1 }
-    s/\A.*?^(?=# )//ms;
-    s{\bAdvisor ([A-H])\b}{$name{uc $1} // "Advisor $1"}gei;
+    my ($code, $at) = (0, 0);
+    while (/^(.*)$/mg) {
+      my ($line, $start) = ($1, $-[0]);
+      if ($line =~ /^\s*(```|~~~)/) { $code = !$code }
+      elsif (!$code && $line =~ /^# /) { $at = $start; last }
+    }
+    $_ = substr $_, $at;
+    s{\b[Aa]dvisor ([A-H])\b}{$name{$1} // "Advisor $1"}ge;
     s/\s*\z/\n/;
   ' "$out/conclave.md" "${names[@]}"
   echo

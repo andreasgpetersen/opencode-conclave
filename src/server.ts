@@ -1,6 +1,7 @@
 import type { Plugin } from "@opencode/plugin"
 import { readFileSync, realpathSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const skillPath = fileURLToPath(new URL("../skill/SKILL.md", import.meta.url))
@@ -33,7 +34,11 @@ function permissions(folders: readonly string[]): Rule[] {
     allow("grep"),
     allow("webfetch"),
     allow("websearch"),
-    ...folders.map((folder) => allow("external_directory", `${folder.replace(/^~(?=\/|$)/, homedir()).replace(/\/+$/, "")}/*`)),
+    // The folders conclave.sh --new makes for briefs and diffs, not the rest of the temp folder
+    allow("external_directory", join(realpathSync(tmpdir()), "opencode/conclave-*")),
+    ...folders.map((folder) =>
+      allow("external_directory", `${folder.replace(/^~(?=\/|$)/, homedir()).replace(/\/+$/, "")}/*`),
+    ),
   ]
 }
 
@@ -42,8 +47,6 @@ const plugin: Plugin.Plugin = {
   async setup(ctx) {
     const skill = readSkill()
     const extra = Array.isArray(ctx.options.folders) ? ctx.options.folders.map(String) : []
-    // Briefs and diffs are saved in temp folders
-    const folders = [...new Set([realpathSync(tmpdir()), realpathSync("/tmp"), ...extra])]
 
     await ctx.agent.transform((editor) => {
       editor.update("conclave-member", (agent) => {
@@ -51,7 +54,7 @@ const plugin: Plugin.Plugin = {
         agent.mode = "primary"
         agent.hidden = true
         agent.system = system
-        agent.permissions = permissions(folders)
+        agent.permissions = permissions(extra)
       })
     })
 
