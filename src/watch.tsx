@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/solid */
 import type { Context, PanelInput } from "@opencode/plugin/tui/context"
-import { BoxRenderable, SyntaxStyle } from "@opentui/core"
+import { BoxRenderable, RGBA, SyntaxStyle } from "@opentui/core"
 import { createMemo, createSignal, For, Index, Match, onCleanup, Show, Switch } from "solid-js"
 import type { Member, Run } from "./runs"
 import type { Part, Transcripts } from "./transcripts"
@@ -19,43 +19,39 @@ const label = { waiting: "waiting", running: "working", done: "done", failed: "f
 
 const finished = (member: Member) => member.state !== "running" && member.state !== "waiting"
 
-// A line across the segment. While the model works, a short piece of it moves back and forth.
-function Segment(props: { context: Context; member: Member; tick: number }) {
+function mix(from: RGBA, to: RGBA, amount: number) {
+  const channel = (a: number, b: number) => a + (b - a) * amount
+  return RGBA.fromValues(channel(from.r, to.r), channel(from.g, to.g), channel(from.b, to.b), 1)
+}
+
+// A line across the segment. It fades in and out while the model works, because
+// anything that moves has to jump a whole character at a time.
+function Segment(props: { context: Context; member: Member; glow: number }) {
   const theme = props.context.theme
-  const left = () => {
-    const step = (props.tick * 5) % 150
-    return `${step <= 75 ? step : 150 - step}%` as const
+  const line = () => {
+    if (props.member.state === "waiting") return theme.border.base
+    if (props.member.state === "running") return mix(theme.border.base, color(theme, props.member), props.glow)
+    return color(theme, props.member)
   }
   return (
-    <box flexGrow={1} flexBasis={0} minWidth={1} height={1}>
-      <box
-        width="100%"
-        height={1}
-        border={["top"]}
-        borderStyle="heavy"
-        borderColor={finished(props.member) ? color(theme, props.member) : theme.border.base}
-      />
-      <Show when={props.member.state === "running"}>
-        <box
-          position="absolute"
-          top={0}
-          left={left()}
-          width="25%"
-          height={1}
-          border={["top"]}
-          borderStyle="heavy"
-          borderColor={color(theme, props.member)}
-        />
-      </Show>
-    </box>
+    <box
+      flexGrow={1}
+      flexBasis={0}
+      minWidth={1}
+      height={1}
+      border={["top"]}
+      borderStyle="heavy"
+      borderColor={line()}
+    />
   )
 }
 
 export function Bar(props: { context: Context; run: Run }) {
   const theme = props.context.theme
   const [width, setWidth] = createSignal(0)
-  const [tick, setTick] = createSignal(0)
-  const timer = setInterval(() => setTick((n) => n + 1), 120)
+  const [glow, setGlow] = createSignal(0)
+  // One fade in and out every 2.4 seconds, never fully dark
+  const timer = setInterval(() => setGlow(0.6 - 0.4 * Math.cos((Date.now() / 2400) * 2 * Math.PI)), 50)
   onCleanup(() => clearInterval(timer))
   // Finished advisors first, so the bar fills from the left
   const segments = () => [
@@ -88,7 +84,7 @@ export function Bar(props: { context: Context; run: Run }) {
       </box>
       <box flexDirection="row" gap={1}>
         <Index each={segments()}>
-          {(member) => <Segment context={props.context} member={member()} tick={tick()} />}
+          {(member) => <Segment context={props.context} member={member()} glow={glow()} />}
         </Index>
       </box>
     </box>
