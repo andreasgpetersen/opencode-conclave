@@ -132,11 +132,16 @@ const plugin: Plugin.Plugin = {
       editor.add({ id: "conclave", path: skillPath, ...skill } as Parameters<typeof editor.add>[0])
     })
 
-    // The message keeps the command as typed, so the chat history shows that a conclave was asked.
-    // The skill's description tells the model to load it when a message starts with one of these.
+    // Attach the instructions to bare reviews in both the terminal and `opencode run`.
+    await ctx.session.hook("prompt", ({ prompt }) => {
+      if (prompt.text.trim() !== "/conclave-review" || prompt.skills?.some((s) => s.id === "conclave")) return
+      prompt.skills ??= []
+      prompt.skills.push({ id: "conclave" as (typeof prompt.skills)[number]["id"] })
+    })
+
     const commands = {
       conclave: "Ask several top models and get one combined answer",
-      "conclave-review": "Review what this branch changes compared to main, or whatever you name",
+      "conclave-review": "Review this branch against main or master, including uncommitted changes",
     }
     await ctx.command.transform((editor) => {
       for (const [name, description] of Object.entries(commands))

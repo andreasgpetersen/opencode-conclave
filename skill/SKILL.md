@@ -17,14 +17,15 @@ If the user is not in the terminal, the command is missing, or they ask you to d
 
 ## Run
 
-What to send:
+Match the complete command first:
+- **`/conclave-review` alone** is a complete request. Start the default branch review below immediately, even in an empty chat. Do not ask for a question, PR or branch name.
+- **`/conclave-review <scope>`** or a request for a code review: follow Code review below with the requested scope.
 - **A question** (`/conclave <anything>`): that question, on any topic.
 - **No question** (`/conclave` alone): the open decision in this conversation. If there is no obvious one, ask what to send in one line. Never start a conclave on a guess.
-- **A code review** (`/conclave-review`, or asked in their own words): see below.
 
 ### Code review
 
-The usual case is a check of the whole branch before it is merged, with or without a PR. With nothing else given, review what the current directory's branch changes compared with `origin/main`, or the repo's default branch if there is no `main`. Include uncommitted work. Do not look for an open PR.
+By default, review the current branch as if it were a pull request. Inspect the repository's refs and use `origin/main`, then `origin/master` if there is no remote main. Without those remote refs, try local `main`, then `master`, then the repo's configured default branch. Include committed, staged and unstaged changes and relevant untracked files. A clean working tree can still have commits to review. Do not look for an open PR.
 
 Anything the user writes after the command wins over that default. Read it as plain language, for example:
 - `against develop`: another base
@@ -62,7 +63,7 @@ Start the brief with "Code review" and the exact comparison, including any focus
 
 The judge has already checked the claims and written the final answer. Your job is to pass it on right away.
 
-- Reply with everything between `<conclave-answer>` and `</conclave-answer>` exactly as it is, including the two ` ```conclave ` blocks, which the terminal draws as lines, and without the tags. Write nothing before it.
+- When the tool result starts with a ` ```conclave ` block, copy the entire result verbatim as your reply. Include both blocks and all the Markdown between them. Write nothing before it.
 - Do not open files, run commands, check findings or rewrite anything first. That repeats the judge's work and keeps the user waiting.
 - If something said earlier in this conversation changes the outcome, add at most two sentences below the "End of conclave" block. Otherwise add nothing.
 
