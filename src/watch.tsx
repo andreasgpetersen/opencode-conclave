@@ -2,8 +2,8 @@
 import type { Context, PanelInput } from "@opencode/plugin/tui/context"
 import { BoxRenderable, RGBA, SyntaxStyle } from "@opentui/core"
 import { createMemo, createSignal, For, Index, Match, onCleanup, Show, Switch } from "solid-js"
-import type { Member, Run } from "./runs"
-import type { Part, Transcripts } from "./transcripts"
+import { clock, type Member, type Run } from "./runs.ts"
+import type { Part, Transcripts } from "./transcripts.ts"
 
 export const WATCH = "conclave.watch"
 
@@ -46,7 +46,7 @@ function Segment(props: { context: Context; member: Member; glow: number }) {
   )
 }
 
-export function Bar(props: { context: Context; run: Run }) {
+export function Bar(props: { context: Context; run: Run; now: number }) {
   const theme = props.context.theme
   const [width, setWidth] = createSignal(0)
   const [glow, setGlow] = createSignal(0)
@@ -74,7 +74,7 @@ export function Bar(props: { context: Context; run: Run }) {
     >
       <box flexDirection="row" gap={1}>
         <text fg={theme.text.base} wrapMode="none">
-          <b>Conclave</b> {status()} · {props.run.time}
+          <b>Conclave</b> {status()} · {clock(props.run, props.now)}
         </text>
         <Show when={width() >= 80}>
           <text fg={theme.text.muted} wrapMode="none">
@@ -124,7 +124,8 @@ function Column(props: { context: Context; member: Member; syntax: SyntaxStyle; 
         () => {}, // the session may not exist yet
       )
     // Keep going until the finished transcript has been read
-    if (!closed && !(loaded && state !== "running" && state !== "waiting") && state !== "failed")
+    const working = state === "running" || state === "waiting"
+    if (!closed && (working || (state === "done" && !loaded)))
       timer = setTimeout(refresh, 700)
   }
   void refresh()
@@ -180,7 +181,7 @@ function Column(props: { context: Context; member: Member; syntax: SyntaxStyle; 
   )
 }
 
-export function Watch(props: { context: Context; panel: PanelInput; run: Run | undefined; transcripts: Transcripts }) {
+export function Watch(props: { context: Context; panel: PanelInput; run: Run | undefined; now: number; transcripts: Transcripts }) {
   const theme = props.context.theme
   const syntax = SyntaxStyle.fromStyles(
     {
@@ -221,7 +222,7 @@ export function Watch(props: { context: Context; panel: PanelInput; run: Run | u
     >
       <box flexShrink={0} flexDirection="row" justifyContent="space-between" paddingLeft={2} paddingRight={2} paddingBottom={1}>
         <text fg={theme.text.base}>
-          <b>Conclave</b> {props.run ? `${props.run.live ? "working" : "finished"} · ${props.run.time}` : ""}
+          <b>Conclave</b> {props.run ? `${props.run.live ? "working" : "finished"} · ${clock(props.run, props.now)}` : ""}
         </text>
         <text fg={theme.text.muted}>esc to close</text>
       </box>

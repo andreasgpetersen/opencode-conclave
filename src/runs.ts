@@ -1,91 +1,38 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs"
-import { homedir } from "node:os"
-import { join } from "node:path"
+import type { Context } from "@opencode/plugin/tui/context"
+import type { Member as Progress, Status } from "./conclave.ts"
 
-// conclave.sh writes one status file per conclave, named after the chat that started it
+export type Member = Omit<Progress, "state"> & { judge: boolean; state: Progress["state"] | "stopped" }
 
-const folder = join(process.env.XDG_STATE_HOME || join(homedir(), ".local/state"), "opencode/conclave")
+export type Run = { live: boolean; started: number; finished?: number; advisors: Member[]; judge: Member }
 
-export type Member = {
-  id: string
-  model: string
-  judge: boolean
-  state: "waiting" | "running" | "done" | "failed" | "stopped"
-  error: string
-}
-
-export type Run = {
-  sessionID: string
-  started: number
-  live: boolean
-  time: string
-  advisors: Member[]
-  judge: Member
-}
-
-function read(file: string) {
-  try {
-    return readFileSync(file, "utf8").trim()
-  } catch {
-    return undefined
-  }
-}
-
-function alive(pid: number) {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
-}
-
-const clock = (seconds: number) =>
-  `${Math.floor(Math.max(0, seconds) / 60)}:${String(Math.max(0, seconds) % 60).padStart(2, "0")}`
-
-function failure(log: string, code: string) {
-  if (code === "142") return "Timed out"
-  return log.replace(/\x1b\[[0-9;]*m/g, "").match(/Error: .*/g)?.at(-1) ?? "No answer"
-}
-
-function load(name: string): Run {
-  const run = JSON.parse(readFileSync(join(folder, name), "utf8")) as {
-    pid: number
-    started: number
-    out: string
-    id: string
-    advisors: string[]
-    judge: string
-  }
-  if (!existsSync(run.out)) throw new Error("output is gone")
-  const live = !name.endsWith(".last") && alive(run.pid)
-  const member = (key: string, model: string, judge: boolean): Member => {
-    const code = read(join(run.out, `${key}.done`))
-    const state = code === undefined ? (live ? "running" : "stopped") : code === "0" ? "done" : "failed"
-    return {
-      id: `${run.id}-${key}`,
-      model: model.split("/").pop() ?? model,
-      judge,
-      state,
-      error: state === "failed" ? failure(read(join(run.out, `${key}.log`)) ?? "", code ?? "") : "",
+/** The newest conclave in a chat. The conclave tool keeps its status on its own tool call. */
+export function latest(context: Context, sessionID: string): Run | undefined {
+  for (const message of (context.data.session.message.list(sessionID) ?? []).toReversed()) {
+    if (message.type !== "assistant") continue
+    for (const part of message.content.toReversed()) {
+      if (part.type !== "tool" || part.name !== "conclave" || part.state.status === "streaming") continue
+      const status = part.state.metadata?.conclave as Status | undefined
+      if (!status) continue
+      const live = part.state.status === "running"
+      const member = (value: Progress, judge: boolean): Member => ({
+        ...value,
+        model: value.model.split("/").at(-1) ?? value.model,
+        judge,
+        state: live || value.state === "done" || value.state === "failed" ? value.state : "stopped",
+      })
+      return {
+        live,
+        started: status.started,
+        finished: status.finished ?? (live ? undefined : part.time.completed),
+        advisors: status.advisors.map((advisor) => member(advisor, false)),
+        judge: member(status.judge, true),
+      }
     }
   }
-  const advisors = run.advisors.map((model, index) => member("ABCDEFGH"[index], model, false))
-  const judge = member("judge", run.judge, true)
-  if (judge.state === "running" && advisors.some((advisor) => advisor.state === "running")) judge.state = "waiting"
-  // The system clears old temp folders. Without its output there is nothing left to show.
-  const end = Number(read(join(run.out, "finished"))) || (live ? Math.floor(Date.now() / 1000) : run.started)
-  return { sessionID: name.split(".")[0], started: run.started, live, time: clock(end - run.started), advisors, judge }
+  return undefined
 }
 
-/** The running conclaves and the latest finished one of every chat. */
-export function conclaves(): Run[] {
-  if (!existsSync(folder)) return []
-  return readdirSync(folder).flatMap((name) => {
-    try {
-      return [load(name)]
-    } catch {
-      return [] // it finished between listing and reading, or its output is gone
-    }
-  })
+export function clock(run: Run, now: number) {
+  const seconds = Math.max(0, Math.floor(((run.finished ?? now) - run.started) / 1000))
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
 }

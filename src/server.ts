@@ -1,8 +1,11 @@
 import type { Plugin } from "@opencode/plugin"
 import { readFileSync, realpathSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { test } from "./ask.ts"
+import { conclave } from "./conclave.ts"
+import { file, load, MAX_ADVISORS, problem, save } from "./config.ts"
 
 const skillPath = fileURLToPath(new URL("../skill/SKILL.md", import.meta.url))
 
@@ -34,7 +37,7 @@ function permissions(folders: readonly string[]): Rule[] {
     allow("grep"),
     allow("webfetch"),
     allow("websearch"),
-    // The folders conclave.sh --new makes for briefs and diffs, not the rest of the temp folder.
+    // Where the chat saves diffs for the advisors. The rest of the temp folder stays closed.
     // macOS has two names for it, /var/... and /private/var/..., and models use both.
     ...[tmpdir(), realpathSync(tmpdir())].map((temp) =>
       allow("external_directory", join(temp, "opencode/conclave-*")),
@@ -58,6 +61,70 @@ const plugin: Plugin.Plugin = {
         agent.hidden = true
         agent.system = system
         agent.permissions = permissions(extra)
+      })
+    })
+
+    await ctx.tool.transform((editor) => {
+      editor.add({
+        name: "conclave",
+        description:
+          "Ask the user's council of models. Load the conclave skill first, it explains how to write the brief and how to report back.",
+        input: {
+          type: "object",
+          properties: {
+            brief: { type: "string", description: "Everything the advisors need to know, in Markdown" },
+            setup: {
+              type: "object",
+              description: "Instead of a brief: test these models and save them, as provider/model#effort",
+              properties: {
+                judge: { type: "string" },
+                advisors: { type: "array", items: { type: "string" }, minItems: 2, maxItems: MAX_ADVISORS },
+              },
+              required: ["judge", "advisors"],
+              additionalProperties: false,
+            },
+          },
+          additionalProperties: false,
+        },
+        // Called directly, so the chat shows it as running and Esc stops it
+        options: { codemode: false },
+        async execute(input, context) {
+          const { brief, setup } = input as { brief?: string; setup?: { judge: string; advisors: string[] } }
+          const { signal } = context
+          const { directory } = (await ctx.session.get({ sessionID: context.sessionID })).location
+          if (setup) {
+            const wrong = problem(setup.judge, setup.advisors)
+            if (wrong) throw new Error(wrong)
+            // Saving changes a file outside the project, so the same rules apply as when the chat edits one
+            const rules = { external_directory: join(dirname(file()), "*"), edit: file() }
+            for (const [action, resource] of Object.entries(rules))
+              await ctx.permission.assert({
+                sessionID: context.sessionID,
+                agent: context.agent,
+                source: { type: "tool", messageID: context.messageID, id: context.id },
+                action,
+                resources: [resource],
+                save: [resource],
+              })
+            const failed = await test(ctx.session, [setup.judge, ...setup.advisors], directory, signal)
+            if (failed.length)
+              return { content: ["Nothing saved.", ...failed.map((f) => `${f.model} failed: ${f.reason}`)].join("\n") }
+            save(setup.judge, setup.advisors)
+            return { content: "Every model answered. Saved." }
+          }
+          const config = load()
+          if (!config) return { content: "The conclave is not set up yet. Follow Setup in the conclave skill." }
+          if (!brief?.trim()) throw new Error("The brief is empty")
+          const { content, status } = await conclave({
+            sessions: ctx.session,
+            config,
+            brief,
+            directory,
+            signal,
+            progress: (status) => context.progress({ conclave: status }).catch(() => {}),
+          })
+          return { content, metadata: { conclave: status } }
+        },
       })
     })
 

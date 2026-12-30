@@ -10,7 +10,7 @@ Ask several models the same question in [OpenCode](https://opencode.ai). Each an
 
 ## Install
 
-Requires OpenCode 2.6.7 or newer on macOS or Linux, with `bash` and `perl`. On Windows, use WSL.
+Requires OpenCode 2.6.7 or newer. Tested on macOS and Linux.
 
 ```sh
 opencode plugin add github:andreasgpetersen/opencode-conclave
@@ -77,7 +77,7 @@ The judge receives anonymous answers labelled A, B, C and checks the files for d
 
 If a model fails or runs out of credit, the others continue. The last line of the answer lists missing models.
 
-[One shell script](skill/scripts/conclave.sh) runs the models and contains the prompts.
+The prompts are in [src/prompts.ts](src/prompts.ts).
 
 ## File access and privacy
 
@@ -103,7 +103,6 @@ To allow access to other folders, replace the conclave entry under `plugins` in 
 - **A model always fails:** Run `/conclave-setup` again to test each model and see the error.
 - **Advisors never search the web:** OpenCode asks you to choose a search provider on first use. Advisors can't answer that prompt. Run a web search in a regular chat and pick a provider there.
 - **No progress bar or menu:** Both are terminal-only. In the desktop app you can still run the conclave and choose models in chat.
-- **A run takes longer than 10 minutes:** It moves to the background. The answer appears when the run finishes.
 
 ## Development
 
@@ -115,7 +114,7 @@ npm run check
 npm test
 ```
 
-Tests use a fake `opencode` and cost nothing to run. To try a local checkout, put its full path in `plugins` in `opencode.jsonc`.
+Tests need Node 24 or newer. They use fake models and cost nothing to run. To try a local checkout, put its full path in `plugins` in `opencode.jsonc`.
 
 ## Related projects
 
