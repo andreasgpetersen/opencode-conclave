@@ -59,6 +59,6 @@ The judge has already checked the claims and written the final answer. Your job 
 - Do not open files, run commands, check findings or rewrite anything first. That repeats the judge's work and keeps the user waiting.
 - If something said earlier in this conversation changes the outcome, add at most two sentences below the "End of conclave" block. Otherwise add nothing.
 
-If the tool reports a failure instead, say what failed and suggest `/conclave-setup`. If only the judge failed, the tool returns the advisors' answers. Summarise them yourself.
+If the tool reports a failure instead, say what failed and suggest `/conclave-setup`. If only the judge failed, the tool returns the advisors' answers and says how to reply.
 
 Do not change code based on the conclave until the user agrees, unless they already asked you to apply the result. Check each finding in the code at that point, just before you fix it.

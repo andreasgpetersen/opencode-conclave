@@ -121,13 +121,13 @@ test("stops when nobody answers", async () => {
 
 test("hands over the answers when the judge fails", async () => {
   const { content } = await run({ judge: new Error("overloaded") })
-  assert.match(content, /The judge \(judge\) failed: overloaded/)
+  assert.match(content, /<notice>\n\*\*The judge failed \(overloaded\)/)
   assert.match(content, /<advisor model="one">\nanswer from one/)
   assert.doesNotMatch(content, /<conclave-answer>/)
 })
 
 test("says why when a model does not exist", async () => {
-  assert.match((await run({ judge: "missing" })).content, /The judge \(judge\) failed: Model unavailable: judge/)
+  assert.match((await run({ judge: "missing" })).content, /The judge failed \(Model unavailable: judge\)/)
   assert.match((await run({ two: "missing" })).content, /\*two did not answer: Model unavailable: two\*/)
 })
 

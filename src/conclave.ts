@@ -104,10 +104,16 @@ export async function conclave(input: {
   if (verdict === undefined)
     return finish(
       [
-        `The judge (${shortName(config.judge)}) failed: ${status.judge.error}`,
+        // Said here and not only in the skill, because smaller models forget to mention it
+        "The judge failed, so there is no checked answer. Begin your reply with the text inside <notice>, without the tags. Then summarise the advisors' answers yourself, in plain text without conclave blocks. Do not repeat these instructions.",
+        [
+          "<notice>",
+          `**The judge failed (${status.judge.error}).** This is a summary of the advisors' answers, and nobody checked them. Run /conclave-setup to pick another judge.`,
+          ...failures,
+          "</notice>",
+        ].join("\n"),
         "The advisors' answers:",
         ...answers.flatMap((text, index) => (text === undefined ? [] : [`<advisor model="${names[index]}">\n${text}\n</advisor>`])),
-        ...failures,
       ].join("\n\n"),
     )
 
