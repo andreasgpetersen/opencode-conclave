@@ -1,16 +1,7 @@
 import type { Context } from "@opencode/plugin/tui/context"
-import { execFile } from "node:child_process"
-import { readFileSync } from "node:fs"
-import { homedir } from "node:os"
-import { join } from "node:path"
-import { fileURLToPath } from "node:url"
+import { test } from "./ask.ts"
+import { load, MAX_ADVISORS, save } from "./config.ts"
 
-const conf =
-  process.env.CONCLAVE_CONF ||
-  join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "opencode/conclave.conf")
-const script = fileURLToPath(new URL("../skill/scripts/conclave.sh", import.meta.url))
-
-const MAX_ADVISORS = 8
 const DEFAULT_EFFORT = "medium"
 
 const HOW_IT_WORKS = `Advisors: each one answers your question alone, all at the same time. Pick at least two, ideally from different companies. More advisors use more tokens, and the judge starts when the last one is done.
@@ -28,18 +19,16 @@ type Picks = {
 }
 
 function saved(): Picks {
+  const config = load()
   const picks: Picks = { advisors: [], judge: undefined, efforts: {}, note: "" }
-  let text = ""
-  try {
-    text = readFileSync(conf, "utf8")
-  } catch {}
-  for (const line of text.split("\n")) {
-    const [key, value = ""] = line.trim().split(/\s+/)
-    if (key !== "judge" && key !== "advisor") continue
+  const read = (value: string) => {
     const [model, effort] = value.split("#")
-    if (key === "judge") picks.judge = model
-    else picks.advisors.push(model)
     if (effort) picks.efforts[model] = effort
+    return model
+  }
+  if (config) {
+    picks.judge = read(config.judge)
+    picks.advisors = config.advisors.map(read)
   }
   return picks
 }
@@ -84,14 +73,6 @@ function choices(context: Context, location: ReturnType<Context["data"]["locatio
       (a, b) =>
         a.group - b.group || (a.group ? 0 : a.provider.localeCompare(b.provider)) || b.released - a.released,
     )
-}
-
-function testAndSave(judge: string, advisors: string[]) {
-  return new Promise<{ ok: boolean; output: string }>((resolve) => {
-    execFile("bash", [script, "--setup", judge, ...advisors], (error, stdout, stderr) =>
-      resolve({ ok: !error, output: (stdout + stderr).trim() || String(error) }),
-    )
-  })
 }
 
 export async function setup(context: Context) {
@@ -157,7 +138,7 @@ export async function setup(context: Context) {
 
   let current: string | undefined
   while (true) {
-    let save = false
+    let saving = false
     const choice = await dialog.select<string>({
       get title() {
         const count = picks.advisors.length
@@ -187,13 +168,13 @@ export async function setup(context: Context) {
           title: "Save",
           selection: "none",
           onTrigger: () => {
-            save = true
+            saving = true
             dialog.clear()
           },
         },
       ],
     })
-    if (choice === undefined && !save) return
+    if (choice === undefined && !saving) return
     current = choice
     // Enter always closes the menu, so open it again when something is missing
     const missing =
@@ -204,14 +185,17 @@ export async function setup(context: Context) {
     }
 
     toast.show({ message: "Testing the conclave models...", variant: "info", duration: 10000 })
-    const result = await testAndSave(withEffort(picks.judge!), picks.advisors.map(withEffort))
-    if (result.ok) {
+    const judge = withEffort(picks.judge!)
+    const advisors = picks.advisors.map(withEffort)
+    const failed = await test(context.client.session, [judge, ...advisors], location.directory)
+    if (!failed.length) {
+      save(judge, advisors)
       toast.show({ title: "Conclave saved", message: "Try /conclave <question>", variant: "success", duration: 10000 })
       return
     }
     const retry = await dialog.confirm({
       title: "Conclave not saved",
-      message: result.output,
+      message: failed.map(({ model, reason }) => `${byID.get(model.split("#")[0])?.title ?? model}: ${reason}`).join("\n\n"),
       label: { confirm: "Change models", cancel: "Close" },
     })
     if (!retry) return

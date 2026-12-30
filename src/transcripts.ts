@@ -21,7 +21,10 @@ export function transcripts(context: Context) {
     const key = (block: Block) => `${block.assistantMessageID}:${kind}:${block.ordinal}`
     return [
       context.data.on(`session.${kind}.started`, ({ data }) => {
-        if (data.sessionID.startsWith("ses_conclave-")) writing.set(key(data), "")
+        if (!data.sessionID.startsWith("ses_conclave-")) return
+        writing.set(key(data), "")
+        // Finished blocks also come from the API, so old ones can go
+        if (writing.size > 500) writing.delete(writing.keys().next().value!)
       }),
       context.data.on(`session.${kind}.delta`, ({ data }) => {
         const text = writing.get(key(data))
@@ -52,5 +55,5 @@ export function transcripts(context: Context) {
     }
   }
 
-  return { follow, clear: () => writing.clear(), stop: () => stop.forEach((off) => off()) }
+  return { follow, stop: () => stop.forEach((off) => off()) }
 }

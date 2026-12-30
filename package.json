@@ -23,7 +23,7 @@
   ],
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "bash test/conclave.test.sh"
+    "test": "node --test test/*.test.ts"
   },
   "peerDependencies": {
     "@opentui/core": ">=0.9.0",

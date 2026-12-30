@@ -29,9 +29,7 @@ Show the list and wait for an answer.
 3. Suggest a lineup: three strong advisors from different labs, since models from one lab share blind spots, and a judge with good judgement, which may also be an advisor. Advisors run at the same time, so more of them mainly means more tokens. Ask in plain text, so the user can answer "ok" or something like "1, 4, 7, judge 2". Two to eight advisors work.
 4. Test and save the choice. Add `#medium` where the model has that variant, unless the user asks for another level for that model:
 
-   ```sh
-   bash <this skill's directory>/scripts/conclave.sh --setup <judge> <advisor> <advisor> [...]
-   ```
+   Call the `conclave` tool with `setup`, for example `{ "setup": { "judge": "openai/gpt-x#medium", "advisors": ["openai/gpt-x#medium", "google/gemini-x"] } }`.
 
    It saves only if every model answers. If one fails, tell the user why and ask for a replacement.
 
