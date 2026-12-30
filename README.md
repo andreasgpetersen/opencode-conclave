@@ -96,11 +96,8 @@ Your choices end up in `~/.config/opencode/conclave.conf` (or under `$XDG_CONFIG
 
 ## What it can read
 
-Worth knowing before you point it at something sensitive:
-
-- Your question and any files the advisors open go to **every company whose model you picked**. Some free models may train on what you send them.
+- Your question and any files the advisors open go to **every company whose model you picked**.
 - Advisors can read the project you're in, plus the folder your chat makes for the brief. Opening `.env` files is blocked. Searching inside them isn't, they're only told not to.
-- Advisors can also open web pages. A malicious pull request could contain text that tricks one into putting what it read into a web address. So **don't review code from strangers in a folder with secrets in it**.
 - To let them read other folders too, find the conclave line under `plugins` in `~/.config/opencode/opencode.jsonc` and replace it with this:
 
 ```jsonc
@@ -128,7 +125,7 @@ Mine is the plain version: no roles and no debate rounds. You pick the models fr
 
 ## If something's off
 
-- **A model fails every time:** run `/conclave-setup` again. It tests every model and shows you the error. The free models have a small usage limit that every advisor and the judge draw from, so they can run out after a few questions.
+- **A model fails every time:** run `/conclave-setup` again. It tests every model and shows you the error.
 - **Advisors never search the web:** OpenCode asks which search provider to use the first time, and advisors can't answer that. Ask a normal chat to search for something once and pick a provider there.
 - **No progress bar or menu:** those only exist in the terminal. In the desktop app you can still ask the conclave, and it'll help you choose models in the chat.
 - **It takes longer than 10 minutes:** it moves to the background, and the answer shows up when it's done.
