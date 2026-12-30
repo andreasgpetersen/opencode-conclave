@@ -124,7 +124,8 @@ function Column(props: { context: Context; member: Member; syntax: SyntaxStyle; 
         () => {}, // the session may not exist yet
       )
     // Keep going until the finished transcript has been read
-    if (!closed && !(loaded && state !== "running" && state !== "waiting") && state !== "failed")
+    const working = state === "running" || state === "waiting"
+    if (!closed && (working || (state === "done" && !loaded)))
       timer = setTimeout(refresh, 700)
   }
   void refresh()

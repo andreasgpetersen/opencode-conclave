@@ -187,7 +187,8 @@ export async function setup(context: Context) {
     toast.show({ message: "Testing the conclave models...", variant: "info", duration: 10000 })
     const judge = withEffort(picks.judge!)
     const advisors = picks.advisors.map(withEffort)
-    const failed = await test(context.client.session, [judge, ...advisors], location.directory)
+    const sessions = { ...context.client.session, wait: context.client.experimental.session.wait }
+    const failed = await test(sessions, [judge, ...advisors], location.directory)
     if (!failed.length) {
       save(judge, advisors)
       toast.show({ title: "Conclave saved", message: "Try /conclave <question>", variant: "success", duration: 10000 })

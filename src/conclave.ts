@@ -69,6 +69,7 @@ export async function conclave(input: {
       member.state = "done"
       return text
     } catch (error) {
+      if (input.signal.aborted) return undefined // the live view shows it as stopped
       member.state = "failed"
       member.error = reason(error)
       return undefined

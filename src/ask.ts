@@ -3,8 +3,11 @@ import type { OpenCodeClient } from "@opencode/client"
 /** The part of OpenCode's session API we use. The server and the terminal both have it. */
 export type Sessions = Pick<
   OpenCodeClient["session"],
-  "create" | "update" | "prompt" | "wait" | "context" | "interrupt"
-> & { form: Pick<OpenCodeClient["session"]["form"], "list" | "cancel"> }
+  "create" | "update" | "prompt" | "context" | "interrupt"
+> &
+  Pick<OpenCodeClient["experimental"]["session"], "wait"> & {
+    form: Pick<OpenCodeClient["session"]["form"], "list" | "cancel">
+  }
 
 export type Question = {
   /** The new session's ID. */
@@ -13,7 +16,7 @@ export type Question = {
   model: string
   directory: string
   prompt: string
-  /** Seconds. */
+  /** Seconds, or 0 for no limit. */
   timeout: number
   signal?: AbortSignal
 }
@@ -24,22 +27,39 @@ export function parseModel(model: string) {
   return { providerID: path.slice(0, slash), id: path.slice(slash + 1), ...(variant ? { variant } : {}) }
 }
 
+/** Gives a promise a few seconds to settle, and ignores how. */
+const settle = (promise: Promise<unknown>) =>
+  Promise.race([promise.catch(() => {}), new Promise((resolve) => setTimeout(resolve, 3000).unref())])
+
 /** Asks one model in a session of its own and returns its final message. Throws when there is none. */
 export async function ask(sessions: Sessions, question: Question): Promise<string> {
   const sessionID = question.id
-  const limit = AbortSignal.timeout(question.timeout * 1000)
-  const stop = question.signal ? AbortSignal.any([question.signal, limit]) : limit
-  stop.throwIfAborted()
+  const signals = [
+    ...(question.signal ? [question.signal] : []),
+    ...(question.timeout > 0 ? [AbortSignal.timeout(question.timeout * 1000)] : []),
+  ]
+  const stop = AbortSignal.any(signals)
+  let sent: Promise<unknown> | undefined
+  let idle = false
 
-  await sessions.create({
-    id: sessionID,
-    title: question.title,
-    agent: "conclave-member",
-    model: parseModel(question.model),
-    location: { directory: question.directory },
-  })
-  // Archived sessions stay out of the session list
-  await sessions.update({ sessionID, archived: true })
+  async function answer() {
+    stop.throwIfAborted()
+    await sessions.create({
+      id: sessionID,
+      title: question.title,
+      agent: "conclave-member",
+      model: parseModel(question.model),
+      location: { directory: question.directory },
+    })
+    // Archived sessions stay out of the session list
+    await sessions.update({ sessionID, archived: true })
+    stop.throwIfAborted()
+    sent = sessions.prompt({ sessionID, text: question.prompt })
+    await sent
+    await sessions.wait({ sessionID })
+    idle = true
+    return sessions.context({ sessionID })
+  }
 
   // The first web search asks which provider to use. Nobody can answer here, so decline and let the model go on.
   const decline = setInterval(async () => {
@@ -48,23 +68,25 @@ export async function ask(sessions: Sessions, question: Question): Promise<strin
   }, 1000)
 
   const stopped = Promise.withResolvers<never>()
-  const onStop = () => stopped.reject(new Error("stopped"))
+  const onStop = () => stopped.reject(stop.reason)
   stop.addEventListener("abort", onStop)
+  let messages: Awaited<ReturnType<typeof answer>>
   try {
-    if (stop.aborted) onStop()
-    const answered = sessions.prompt({ sessionID, text: question.prompt }).then(() => sessions.wait({ sessionID }))
-    await Promise.race([answered, stopped.promise])
+    messages = await Promise.race([answer(), stopped.promise])
   } catch (error) {
-    if (!stop.aborted) throw error
-    // Without this the model keeps running on the server
-    await sessions.interrupt({ sessionID }).catch(() => {})
-    throw new Error(question.signal?.aborted ? "stopped" : `timed out after ${question.timeout}s`)
+    // Without this the model keeps running on the server. The prompt has to arrive first, or there is nothing to stop.
+    if (sent && !idle) {
+      await settle(sent)
+      await settle(sessions.interrupt({ sessionID }))
+    }
+    if (question.signal?.aborted) throw new Error("stopped")
+    throw stop.aborted ? new Error(`timed out after ${question.timeout}s`) : error
   } finally {
     clearInterval(decline)
     stop.removeEventListener("abort", onStop)
   }
 
-  const last = (await sessions.context({ sessionID })).filter((message) => message.type === "assistant").at(-1)
+  const last = messages.filter((message) => message.type === "assistant").at(-1)
   if (last?.error) throw new Error(last.error.message)
   const text = last?.content
     .flatMap((part) => (part.type === "text" ? [part.text] : []))

@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { test } from "./ask.ts"
 import { conclave } from "./conclave.ts"
-import { load, MAX_ADVISORS, save } from "./config.ts"
+import { file, load, MAX_ADVISORS, problem, save } from "./config.ts"
 
 const skillPath = fileURLToPath(new URL("../skill/SKILL.md", import.meta.url))
 
@@ -93,6 +93,17 @@ const plugin: Plugin.Plugin = {
           const { signal } = context
           const { directory } = (await ctx.session.get({ sessionID: context.sessionID })).location
           if (setup) {
+            const wrong = problem(setup.judge, setup.advisors)
+            if (wrong) throw new Error(wrong)
+            // Saving changes a file, so the user's rules for edits apply
+            await ctx.permission.assert({
+              sessionID: context.sessionID,
+              agent: context.agent,
+              source: { type: "tool", messageID: context.messageID, id: context.id },
+              action: "edit",
+              resources: [file()],
+              save: [file()],
+            })
             const failed = await test(ctx.session, [setup.judge, ...setup.advisors], directory, signal)
             if (failed.length)
               return { content: ["Nothing saved.", ...failed.map((f) => `${f.model} failed: ${f.reason}`)].join("\n") }

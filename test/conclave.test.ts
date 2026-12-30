@@ -9,20 +9,32 @@ import { ask, parseModel, test as testModels } from "../src/ask.ts"
 import { conclave, fromTitle, type Status } from "../src/conclave.ts"
 import * as config from "../src/config.ts"
 
-type Reply = string | Error | "never" | "asks"
+type Reply = string | Error | "never" | "asks" | "breaks"
+
+const sleep = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Every model answers with its reply, or "answer from <model>". */
-function fake(replies: Record<string, Reply> = {}) {
+function fake(replies: Record<string, Reply> = {}, delays: { create?: number; prompt?: number } = {}) {
+  const calls: string[] = []
   const models = new Map<string, string>()
   const prompts = new Map<string, string>()
   const forms = new Map<string, () => void>()
   const interrupted: string[] = []
   const sessions = {
-    create: async (input: { id: string; model: { id: string } }) => void models.set(input.id, input.model.id),
+    create: async (input: { id: string; model: { id: string } }) => {
+      await sleep(delays.create)
+      models.set(input.id, input.model.id)
+      calls.push("create")
+    },
     update: async () => {},
-    prompt: async (input: { sessionID: string; text: string }) => void prompts.set(input.sessionID, input.text),
+    prompt: async (input: { sessionID: string; text: string }) => {
+      await sleep(delays.prompt)
+      prompts.set(input.sessionID, input.text)
+      calls.push("prompt")
+    },
     wait: ({ sessionID }: { sessionID: string }) => {
       const reply = replies[models.get(sessionID)!]
+      if (reply === "breaks") return Promise.reject(new Error("connection lost"))
       if (reply === "never") return new Promise<void>(() => {})
       if (reply === "asks") return new Promise<void>((resolve) => forms.set(sessionID, resolve))
       return Promise.resolve()
@@ -37,13 +49,16 @@ function fake(replies: Record<string, Reply> = {}) {
           : { type: "assistant", content: [{ type: "text", text: reply }] },
       ]
     },
-    interrupt: async ({ sessionID }: { sessionID: string }) => void interrupted.push(models.get(sessionID)!),
+    interrupt: async ({ sessionID }: { sessionID: string }) => {
+      interrupted.push(models.get(sessionID)!)
+      calls.push("interrupt")
+    },
     form: {
       list: async ({ sessionID }: { sessionID: string }) => (forms.has(sessionID) ? [{ id: "form" }] : []),
       cancel: async ({ sessionID }: { sessionID: string }) => forms.get(sessionID)!(),
     },
   } as unknown as Sessions
-  return { sessions, models, prompts, interrupted }
+  return { sessions, models, prompts, interrupted, calls }
 }
 
 async function run(replies: Record<string, Reply>, options: { advisors?: string[]; timeout?: number; signal?: AbortSignal } = {}) {
@@ -116,6 +131,7 @@ test("stops an advisor that takes too long", async () => {
 
 test("cancelling stops every model and never asks the judge", async () => {
   const controller = new AbortController()
+  let last: Status | undefined
   const server = fake({ one: "never", two: "never" })
   const running = conclave({
     sessions: server.sessions,
@@ -123,17 +139,49 @@ test("cancelling stops every model and never asks the judge", async () => {
     brief: "b",
     directory: "/",
     signal: controller.signal,
-    progress: async () => {},
+    progress: async (status) => void (last = status),
   })
   setTimeout(() => controller.abort(), 20)
   await assert.rejects(running)
   assert.deepEqual(server.interrupted.sort(), ["one", "two"])
   assert.ok(![...server.models.values()].includes("judge"))
+  assert.ok(last?.advisors.every((advisor) => advisor.state === "running" && !advisor.error))
+})
+
+const question = { id: "s", title: "t", model: "x/one", directory: "/", prompt: "p", timeout: 10 }
+
+test("cancelling while the session is being made never sends the question", async () => {
+  const { sessions, calls } = fake({}, { create: 40 })
+  await assert.rejects(ask(sessions, { ...question, signal: AbortSignal.timeout(10) }), /stopped/)
+  await sleep(80)
+  assert.deepEqual(calls, ["create"])
+})
+
+test("cancelling while the question is being sent stops the model after it arrives", async () => {
+  const { sessions, calls } = fake({ one: "never" }, { prompt: 40 })
+  await assert.rejects(ask(sessions, { ...question, signal: AbortSignal.timeout(10) }), /stopped/)
+  assert.deepEqual(calls, ["create", "prompt", "interrupt"])
+})
+
+test("the time limit covers a slow start", async () => {
+  const { sessions } = fake({}, { create: 200 })
+  await assert.rejects(ask(sessions, { ...question, timeout: 0.02 }), /timed out after 0.02s/)
+})
+
+test("stops the model when the connection breaks", async () => {
+  const { sessions, interrupted } = fake({ one: "breaks" })
+  await assert.rejects(ask(sessions, question), /connection lost/)
+  assert.deepEqual(interrupted, ["one"])
+})
+
+test("a finished model is not interrupted, and 0 means no time limit", async () => {
+  const { sessions, interrupted } = fake({ one: new Error("no key") })
+  await assert.rejects(ask(sessions, { ...question, timeout: 0 }), /no key/)
+  assert.deepEqual(interrupted, [])
 })
 
 test("declines questions, so the first web search does not hang", async () => {
   const { sessions } = fake({ one: "asks" })
-  const question = { id: "s", title: "t", model: "x/one", directory: "/", prompt: "p", timeout: 10 }
   assert.equal(await ask(sessions, question), "asks")
 })
 
@@ -167,6 +215,28 @@ test("saves and loads the lineup, and keeps a changed timeout", () => {
 })
 
 test("a lineup without a judge or with one advisor does not count", () => {
-  config.save("x/judge", ["x/one"])
+  config.save("x/judge", ["x/one", "x/two"])
+  writeFileSync(config.file(), "judge x/judge\nadvisor x/one\n")
   assert.equal(config.load(), undefined)
+  writeFileSync(config.file(), "advisor x/one\nadvisor x/two\n")
+  assert.equal(config.load(), undefined)
+})
+
+test("refuses to save anything that is not a model", () => {
+  for (const bad of ["gpt", "x/one#high#\nadvisor y/other", "x/one two", "/one", "x/one#", ""]) {
+    assert.throws(() => config.save("x/judge", ["x/one", bad]), /Not a model/)
+    assert.throws(() => config.save(bad, ["x/one", "x/two"]), /Not a model/)
+  }
+  assert.throws(() => config.save("x/judge", ["x/one"]), /2 to 8/)
+  assert.throws(() => config.save("x/judge", Array(9).fill("x/one")), /2 to 8/)
+  assert.equal(config.load(), undefined)
+})
+
+test("reads odd timeouts safely", () => {
+  config.save("x/judge", ["x/one", "x/two"])
+  const read = (timeout: string) => {
+    writeFileSync(config.file(), `judge x/j\nadvisor x/a\nadvisor x/b\ntimeout ${timeout}\n`)
+    return config.load()?.timeout
+  }
+  assert.deepEqual(["0", "90", "-5", "soon", "Infinity", "9e9"].map(read), [0, 90, 1200, 1200, 1200, 1200])
 })
