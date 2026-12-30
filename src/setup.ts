@@ -184,21 +184,41 @@ export async function setup(context: Context) {
       continue
     }
 
-    toast.show({ message: "Testing the conclave models...", variant: "info", duration: 10000 })
     const judge = withEffort(picks.judge!)
     const advisors = picks.advisors.map(withEffort)
     const sessions = { ...context.client.session, wait: context.client.experimental.session.wait }
-    const failed = await test(sessions, [judge, ...advisors], location.directory)
-    if (!failed.length) {
-      save(judge, advisors)
-      toast.show({ title: "Conclave saved", message: "Try /conclave <question>", variant: "success", duration: 10000 })
-      return
+    let pending = [judge, ...advisors]
+    while (true) {
+      toast.show({ message: "Testing the conclave models...", variant: "info", duration: 10000 })
+      const failed = await test(sessions, pending, location.directory)
+      if (!failed.length) {
+        save(judge, advisors)
+        toast.show({ title: "Conclave saved", message: "Try /conclave <question>", variant: "success", duration: 10000 })
+        return
+      }
+      if (failed.every((f) => f.freeLimit)) {
+        const category = "Free models work when quota is available"
+        const action = await dialog.select({
+          title: "Free usage limit reached",
+          placeholder: `OpenCode declined ${failed.length} model ${failed.length === 1 ? "test" : "tests"}.`,
+          options: [
+            { category, value: "retry", title: "Retry", description: "Test failed models again" },
+            { category, value: "change", title: "Change models", description: "Edit your picks" },
+            { category, value: "close", title: "Close", description: "Try later or use /connect" },
+          ],
+        })
+        if (action === "change") break
+        if (action !== "retry") return
+        pending = failed.map((f) => f.model)
+        continue
+      }
+      const change = await dialog.confirm({
+        title: "Conclave not saved",
+        message: failed.map(({ model, reason }) => `${byID.get(model.split("#")[0])?.title ?? model}: ${reason}`).join("\n\n"),
+        label: { confirm: "Change models", cancel: "Close" },
+      })
+      if (!change) return
+      break
     }
-    const retry = await dialog.confirm({
-      title: "Conclave not saved",
-      message: failed.map(({ model, reason }) => `${byID.get(model.split("#")[0])?.title ?? model}: ${reason}`).join("\n\n"),
-      label: { confirm: "Change models", cancel: "Close" },
-    })
-    if (!retry) return
   }
 }
