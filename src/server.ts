@@ -1,7 +1,7 @@
 import type { Plugin } from "@opencode/plugin"
 import { readFileSync, realpathSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { test } from "./ask.ts"
 import { conclave } from "./conclave.ts"
@@ -95,15 +95,17 @@ const plugin: Plugin.Plugin = {
           if (setup) {
             const wrong = problem(setup.judge, setup.advisors)
             if (wrong) throw new Error(wrong)
-            // Saving changes a file, so the user's rules for edits apply
-            await ctx.permission.assert({
-              sessionID: context.sessionID,
-              agent: context.agent,
-              source: { type: "tool", messageID: context.messageID, id: context.id },
-              action: "edit",
-              resources: [file()],
-              save: [file()],
-            })
+            // Saving changes a file outside the project, so the same rules apply as when the chat edits one
+            const rules = { external_directory: join(dirname(file()), "*"), edit: file() }
+            for (const [action, resource] of Object.entries(rules))
+              await ctx.permission.assert({
+                sessionID: context.sessionID,
+                agent: context.agent,
+                source: { type: "tool", messageID: context.messageID, id: context.id },
+                action,
+                resources: [resource],
+                save: [resource],
+              })
             const failed = await test(ctx.session, [setup.judge, ...setup.advisors], directory, signal)
             if (failed.length)
               return { content: ["Nothing saved.", ...failed.map((f) => `${f.model} failed: ${f.reason}`)].join("\n") }

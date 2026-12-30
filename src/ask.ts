@@ -75,10 +75,9 @@ export async function ask(sessions: Sessions, question: Question): Promise<strin
     messages = await Promise.race([answer(), stopped.promise])
   } catch (error) {
     // Without this the model keeps running on the server. The prompt has to arrive first, or there is nothing to stop.
-    if (sent && !idle) {
-      await settle(sent)
-      await settle(sessions.interrupt({ sessionID }))
-    }
+    // When that takes long we stop waiting for it, but the interrupt still follows.
+    const interrupt = () => sessions.interrupt({ sessionID })
+    if (sent && !idle) await settle(sent.then(interrupt, interrupt))
     if (question.signal?.aborted) throw new Error("stopped")
     throw stop.aborted ? new Error(`timed out after ${question.timeout}s`) : error
   } finally {

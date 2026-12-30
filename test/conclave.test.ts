@@ -163,6 +163,25 @@ test("cancelling while the question is being sent stops the model after it arriv
   assert.deepEqual(calls, ["create", "prompt", "interrupt"])
 })
 
+test("a question that arrives long after cancelling is still stopped", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] })
+  const { sessions, calls } = fake({ one: "never" }, { prompt: 10_000 })
+  const controller = new AbortController()
+  const asking = assert.rejects(ask(sessions, { ...question, signal: controller.signal }), /stopped/)
+  const flush = () => new Promise((resolve) => setImmediate(resolve))
+  await flush()
+  t.mock.timers.tick(1)
+  await flush()
+  controller.abort()
+  await flush()
+  t.mock.timers.tick(3000)
+  await asking
+  assert.deepEqual(calls, ["create"])
+  t.mock.timers.tick(10_000)
+  await flush()
+  assert.deepEqual(calls, ["create", "prompt", "interrupt"])
+})
+
 test("the time limit covers a slow start", async () => {
   const { sessions } = fake({}, { create: 200 })
   await assert.rejects(ask(sessions, { ...question, timeout: 0.02 }), /timed out after 0.02s/)
@@ -212,6 +231,9 @@ test("saves and loads the lineup, and keeps a changed timeout", () => {
   writeFileSync(config.file(), "timeout 60\r\n\r\njudge x/a\r\nadvisor x/b\r\nadvisor x/c")
   config.save("x/judge", ["x/one", "x/two"])
   assert.equal(config.load()?.timeout, 60)
+  writeFileSync(config.file(), "judge typo\ntimeout 60\n")
+  config.save("x/judge", ["x/one", "x/two"])
+  assert.equal(config.load()?.timeout, 60)
 })
 
 test("a lineup without a judge or with one advisor does not count", () => {
@@ -227,6 +249,7 @@ test("refuses to save anything that is not a model", () => {
     assert.throws(() => config.save("x/judge", ["x/one", bad]), /Not a model/)
     assert.throws(() => config.save(bad, ["x/one", "x/two"]), /Not a model/)
   }
+  assert.match(config.problem(undefined, ["x/one", "x/two"]) ?? "", /Not a model/)
   assert.throws(() => config.save("x/judge", ["x/one"]), /2 to 8/)
   assert.throws(() => config.save("x/judge", Array(9).fill("x/one")), /2 to 8/)
   assert.equal(config.load(), undefined)

@@ -33,4 +33,4 @@ Show the list and wait for an answer.
 
    It saves only if every model answers. If one fails, tell the user why and ask for a replacement.
 
-For a small change such as "swap Neon for Grok", keep the rest of the current lineup and go straight to step 4 yourself.
+For a small change such as "swap Neon for Grok", read the current lineup from `~/.config/opencode/conclave.conf` (or under `$XDG_CONFIG_HOME` if set), keep the rest of it and go straight to step 4 yourself.
