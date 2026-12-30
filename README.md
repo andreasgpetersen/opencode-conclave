@@ -8,9 +8,7 @@ Ask a few different AI models the same question from inside [OpenCode](https://o
 /conclave should we move our job queue from Redis to Postgres?
 ```
 
-Every model on your conclave digs into the question alone. Then a judge reads what they all said, checks the claims that matter, and writes you the short version: what to do, why, what else was considered and what to do next.
-
-I use it for decisions that would be annoying to get wrong, and for code review. For "what's the flag to untar this again" it's a waste of everyone's time.
+Each model answers on its own. A judge model then compares the answers, checks the important claims and writes one short answer.
 
 ## Install
 
@@ -24,13 +22,13 @@ Then open OpenCode and pick your models:
 /conclave-setup
 ```
 
-You'll see every model you have access to: your own logins, OpenCode's free ones and the pay-per-use ones. Space adds an advisor, `j` makes a model the judge, `Tab` changes its effort, Enter saves. Each model gets a tiny test message first, so you find out about an expired key now and not halfway through your first question.
+You'll see every model you have access to: your own logins, OpenCode's free ones and the pay-per-use ones. Space adds an advisor, `j` makes a model the judge, `Tab` changes its effort, Enter saves. Each model gets a tiny test message first.
 
 You need OpenCode 2.6.7 or newer on macOS or Linux, with `bash` and `perl`, which nearly every system already has. On Windows, use WSL.
 
 ## Using it
 
-Ask anything. It doesn't have to be about code.
+The question can be about anything, not only code.
 
 ```
 /conclave is a standing desk worth it?
@@ -70,20 +68,20 @@ Conclave 2 of 3 advisors done · 0:41 · /conclave-watch to follow along
 ━━━━━━━━━━━━━━ ━━━━━━━━━━━━━━ ────────────── ──────────────
 ```
 
-If you're nosy, run `/conclave-watch` (or click the bar). It puts all of them side by side so you can read along as they work. It's oddly fun to watch them disagree.
+Run `/conclave-watch` or click the bar to see all models side by side as they work.
 
-Changed your mind? Esc in the chat stops the lot. In `/conclave-watch`, Esc only closes the view.
+Esc in the chat stops everything. In `/conclave-watch`, Esc only closes the view.
 
 ## How it works
 
 1. Your chat writes a brief with your question, the background and the files that matter. The advisors can't see your conversation, so this is all they get.
 2. All advisors start at the same time. They can read files and look things up online, but they can't edit anything, run commands or see each other's answers.
-3. The judge gets the answers labelled A, B, C, so it can't go easy on its favourite. It opens the files to check anything that's disputed or that decides the outcome.
+3. The judge gets the answers labelled A, B, C, without model names. It opens the files to check anything that's disputed or that decides the outcome.
 4. The judge writes the final answer and your chat passes it on as it is, between a `Conclave` line and an `End of conclave` line. If you said something earlier that changes the picture, your chat adds a note below.
 
 If a model fails or runs out of credit, the rest carry on and the last line of the answer tells you who was missing.
 
-There isn't much code. The part that runs the models is [one shell script](skill/scripts/conclave.sh), and the prompts are in it too.
+The models are run by [one shell script](skill/scripts/conclave.sh), which also contains the prompts.
 
 ## Picking models
 
@@ -113,15 +111,13 @@ Your choices end up in `~/.config/opencode/conclave.conf` (or under `$XDG_CONFIG
 
 ## Other councils
 
-This is far from the only one. If mine doesn't fit, have a look at these:
+Similar tools:
 
 - [@roderickoxen/opencode-council](https://github.com/RoderickOxen/opencode-council) gives the models roles, like researcher and critic, and has them debate and vote over several rounds.
 - [@hxnnxs/opencode-council](https://github.com/ihxnnxs/opencode-council) works with a single model playing several roles. Good if you only have one subscription.
 - [@skwid138/opencode-council](https://github.com/skwid138/opencode-council) is built for code review, with lots of settings.
 - [Consilium](https://github.com/LevapVeeskela/lv24-opencode-consilium) is a command line tool that finds free models for you and also runs in CI.
-- [Amicus](https://github.com/BourbonDog/amicus) is the big one, made for Claude. The models review each other's answers before a chair decides.
-
-Mine is the plain version: no roles and no debate rounds. You pick the models from a menu, watch them work, and get an answer you can read in half a minute.
+- [Amicus](https://github.com/BourbonDog/amicus) is made for Claude and has the most features. The models review each other's answers before a chair decides.
 
 ## If something's off
 
