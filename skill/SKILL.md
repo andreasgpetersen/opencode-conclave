@@ -1,6 +1,6 @@
 ---
 name: Conclave
-description: Get independent advice from the strongest models the user is logged into, merged by a judge model. Works for any question: decisions, plans, writing, research or code review. Always use it when a message starts with /conclave or /conclave-pr-review, and when the user says "conclave", "council", "counsel", "ask the council", "second opinion" or "what do the other models think", or wants to set up or change the conclave models. It is slow and uses several top models, so do not run it unasked; suggest it for hard-to-reverse decisions.
+description: Get independent advice from the strongest models the user is logged into, merged by a judge model. Works for any question: decisions, plans, writing, research or code review. Always use it when a message starts with /conclave or /conclave-review, and when the user says "conclave", "council", "counsel", "ask the council", "second opinion" or "what do the other models think", or wants to set up or change the conclave models. It is slow and uses several top models, so do not run it unasked; suggest it for hard-to-reverse decisions.
 ---
 
 # Conclave
@@ -20,11 +20,11 @@ If the user is not in the terminal, the command is missing, or they ask you to d
 What to send:
 - **A question** (`/conclave <anything>`): that question, on any topic.
 - **No question** (`/conclave` alone): the open decision in this conversation. If there is no obvious one, ask what to send in one line. Never start a conclave on a guess.
-- **A code review** (`/conclave-pr-review`, or asked in their own words): see below.
+- **A code review** (`/conclave-review`, or asked in their own words): see below.
 
 ### Code review
 
-With nothing else given, review what the current directory's branch changes compared with `origin/main`, or the repo's default branch if there is no `main`. Include uncommitted work. Do not look for an open PR.
+The usual case is a check of the whole branch before it is merged, with or without a PR. With nothing else given, review what the current directory's branch changes compared with `origin/main`, or the repo's default branch if there is no `main`. Include uncommitted work. Do not look for an open PR.
 
 Anything the user writes after the command wins over that default. Read it as plain language, for example:
 - `against develop`: another base
@@ -33,9 +33,16 @@ Anything the user writes after the command wins over that default. Read it as pl
 - `focus on security`: same changes, with that emphasis in the brief
 - a PR number or link: that PR
 
-Fetch first if the base is a remote branch. Save the diff in a new folder named `conclave-` plus something unique, inside OpenCode's own temp folder (`opencode` in the system temp folder). Leave out `.env` files, keys and other credentials, and list untracked files in the brief if they belong to the change. If a branch other than the checked-out one is reviewed, say so in the brief, because the files on disk will not match the diff. If there is nothing to review, say so and stop. Ask only if you cannot tell what they mean.
+Fetch remote refs first. Compare branches from their common ancestor so new work on the base stays out of the review:
+- Current branch including staged and unstaged changes: `git diff --merge-base <base>`.
+- Two named branches or a PR: `git diff <base>...<head>` or the PR's own diff.
+- Staged only: `git diff --cached`. Last commit only: `git show HEAD`.
 
-Give the advisors the commit messages as the intent. Unless the user set a focus, ask for bugs, security problems, breaking changes, missing tests for risky code, and needless complexity. Never post the result anywhere unless the user asks.
+Save the diff in a unique `conclave-` folder inside OpenCode's temp folder (`opencode` in the system temp folder). List relevant untracked files only when reviewing the working tree. If nothing is in scope, say so and stop. Ask only if you cannot tell what the user means.
+
+If files on disk differ from the reviewed version, flag this in the brief. Provide matching copies of relevant files alongside the diff, using `git show <head>:<path>` for a commit or `git show :<path>` for staged content. Tell the reviewers to rely on the saved diff and those copies, and identify any gaps. Exclude `.env` files, keys and other credentials from all review material.
+
+Start the brief with "Code review" and the exact comparison, including any focus, path filters and whether uncommitted work is in scope. Include diff stats if available. Describe what the branch is meant to do, based on the commit messages, the diff and this conversation. Say which parts are your guess. Unless the user set a focus, ask whether the branch does that fully, whether it is ready to merge, and for bugs, security problems, breaking changes, missing tests for risky code, and needless complexity. Never post the result anywhere unless the user asks.
 
 ### Steps
 

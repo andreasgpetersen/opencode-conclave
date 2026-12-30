@@ -136,7 +136,7 @@ const plugin: Plugin.Plugin = {
     // The skill's description tells the model to load it when a message starts with one of these.
     const commands = {
       conclave: "Ask several top models and get one combined answer",
-      "conclave-pr-review": "Have the conclave review your changes against main, or whatever you name",
+      "conclave-review": "Review what this branch changes compared to main, or whatever you name",
     }
     await ctx.command.transform((editor) => {
       for (const [name, description] of Object.entries(commands))
