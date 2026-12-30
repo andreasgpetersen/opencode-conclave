@@ -9,7 +9,7 @@ import { ask, parseModel, test as testModels } from "../src/ask.ts"
 import { conclave, fromTitle, type Status } from "../src/conclave.ts"
 import * as config from "../src/config.ts"
 
-type Reply = string | Error | "never" | "asks" | "breaks"
+type Reply = string | Error | "never" | "asks" | "breaks" | "missing"
 
 const sleep = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -42,11 +42,14 @@ function fake(replies: Record<string, Reply> = {}, delays: { create?: number; pr
     context: async ({ sessionID }: { sessionID: string }) => {
       const model = models.get(sessionID)!
       const reply = replies[model] ?? `answer from ${model}`
+      if (reply === "missing")
+        return [{ type: "user" }, { type: "idle", outcome: "failed", error: { type: "x", message: `Model unavailable: ${model}` } }]
       return [
         { type: "assistant", content: [{ type: "text", text: "Let me look." }] },
         reply instanceof Error
           ? { type: "assistant", content: [], error: { type: "provider", message: reply.message } }
           : { type: "assistant", content: [{ type: "text", text: reply }] },
+        { type: "idle", outcome: reply instanceof Error ? "failed" : "succeeded" },
       ]
     },
     interrupt: async ({ sessionID }: { sessionID: string }) => {
@@ -121,6 +124,11 @@ test("hands over the answers when the judge fails", async () => {
   assert.match(content, /The judge \(judge\) failed: overloaded/)
   assert.match(content, /<advisor model="one">\nanswer from one/)
   assert.doesNotMatch(content, /<conclave-answer>/)
+})
+
+test("says why when a model does not exist", async () => {
+  assert.match((await run({ judge: "missing" })).content, /The judge \(judge\) failed: Model unavailable: judge/)
+  assert.match((await run({ two: "missing" })).content, /\*two did not answer: Model unavailable: two\*/)
 })
 
 test("stops an advisor that takes too long", async () => {

@@ -87,6 +87,9 @@ export async function ask(sessions: Sessions, question: Question): Promise<strin
 
   const last = messages.filter((message) => message.type === "assistant").at(-1)
   if (last?.error) throw new Error(last.error.message)
+  // A model that never got started, such as one that no longer exists, leaves its error only here
+  const end = messages.filter((message) => message.type === "idle").at(-1)
+  if (end && end.outcome !== "succeeded") throw new Error(end.error?.message ?? end.outcome)
   const text = last?.content
     .flatMap((part) => (part.type === "text" ? [part.text] : []))
     .join("\n")
