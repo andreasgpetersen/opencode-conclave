@@ -48,7 +48,7 @@ Ask any question, or run `/conclave` without arguments to use the current discus
 /conclave-review
 ```
 
-Reviews what your branch changes compared with `origin/main`, including uncommitted work. It doesn't need a pull request. Without a `main` branch, it uses the repo's default branch.
+Reviews changes since your branch and `origin/main` last shared a commit, including uncommitted work. It doesn't need a pull request. Without a `main` branch, it uses the repo's default branch.
 
 You can also say what to compare or focus on:
 
