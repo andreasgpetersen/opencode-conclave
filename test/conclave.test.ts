@@ -15,8 +15,11 @@ type Reply = string | Error | "never" | "asks" | "breaks" | "missing"
 
 const sleep = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
 
-test("a bare branch review carries the skill and keeps the original chat text", async () => {
+test("Conclave commands keep their chat text and attach the skill exactly once", async () => {
   type Prompt = { text: string; skills?: { id: string }[] }
+  type Command = { name: string; execute(input: { prompt: Prompt; sessionID: string; delivery: string }): Promise<void> }
+  const commands = new Map<string, Command>()
+  const submitted: Prompt[] = []
   let admit!: (event: { prompt: Prompt }) => void
   const unused = { transform() {} }
   await plugin.setup({
@@ -24,23 +27,42 @@ test("a bare branch review carries the skill and keeps the original chat text", 
     agent: unused,
     tool: unused,
     skill: unused,
-    command: unused,
+    command: {
+      transform(register: (editor: { add(command: Command): void }) => void) {
+        register({ add: (command) => commands.set(command.name, command) })
+      },
+    },
     session: {
+      prompt(prompt: Prompt) {
+        admit({ prompt })
+        submitted.push(prompt)
+      },
       hook(name: string, handler: typeof admit) {
         assert.equal(name, "prompt")
         admit = handler
       },
     },
   } as unknown as Parameters<typeof plugin.setup>[0])
-  const bare = { text: "/conclave-review" }
-  admit({ prompt: bare })
-  assert.deepEqual(bare, { text: "/conclave-review", skills: [{ id: "conclave" }] })
+  for (const [name, text] of [
+    ["conclave-review", ""],
+    ["conclave-review", "only staged changes"],
+    ["conclave", ""],
+    ["conclave", "Which plan?"],
+  ]) {
+    const input = { sessionID: "test", delivery: "steer" }
+    await commands.get(name)!.execute({ ...input, prompt: { text } })
+    assert.deepEqual(submitted.shift(), {
+      ...input,
+      text: text ? `/${name} ${text}` : `/${name}`,
+      skills: [{ id: "conclave" }],
+    })
+  }
 
   const prompt = { text: "/conclave-review ", skills: [{ id: "other" }] }
   admit({ prompt })
   admit({ prompt })
   assert.deepEqual(prompt, { text: "/conclave-review ", skills: [{ id: "other" }, { id: "conclave" }] })
-  for (const text of ["/conclave", "/conclave-review only staged changes", "Explain /conclave-review"]) {
+  for (const text of ["/conclave-setup", "/conclave-watch", "/conclave-reviewer", "Explain /conclave-review"]) {
     const other = { text }
     admit({ prompt: other })
     assert.deepEqual(other, { text })

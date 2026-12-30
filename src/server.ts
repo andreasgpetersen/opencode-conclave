@@ -132,9 +132,10 @@ const plugin: Plugin.Plugin = {
       editor.add({ id: "conclave", path: skillPath, ...skill } as Parameters<typeof editor.add>[0])
     })
 
-    // Attach the instructions to bare reviews in both the terminal and `opencode run`.
+    // Both terminal commands and plain prompts from `opencode run` pass through here.
     await ctx.session.hook("prompt", ({ prompt }) => {
-      if (prompt.text.trim() !== "/conclave-review" || prompt.skills?.some((s) => s.id === "conclave")) return
+      if (!/^\/conclave(?:-review)?(?:\s|$)/.test(prompt.text.trimStart())) return
+      if (prompt.skills?.some((s) => s.id === "conclave")) return
       prompt.skills ??= []
       prompt.skills.push({ id: "conclave" as (typeof prompt.skills)[number]["id"] })
     })
