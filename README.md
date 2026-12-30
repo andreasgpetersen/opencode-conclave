@@ -48,7 +48,9 @@ Ask any question, or run `/conclave` without arguments to use the current discus
 /conclave-review
 ```
 
-Reviews changes since your branch and `origin/main` last shared a commit, including uncommitted work. It doesn't need a pull request. Without a `main` branch, it uses the repo's default branch.
+Run it without arguments for a PR-style review of the current branch, including uncommitted work. It compares from the common ancestor with `origin/main` or `origin/master`, falling back to local branches when needed. No pull request required.
+
+If the autocomplete menu is open, press `Enter` to select the command, then `Enter` again to run it.
 
 You can also say what to compare or focus on:
 

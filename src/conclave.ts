@@ -120,13 +120,11 @@ export async function conclave(input: {
   const text = fromTitle(verdict).replace(/\b[Aa]dvisor ([A-H])\b/g, (match, letter) => names[LETTERS.indexOf(letter)] ?? match)
   return finish(
     [
-      "<conclave-answer>",
       line(`Conclave · ${count} of ${names.length} advisors · ${duration(Date.now() - status.started)}`),
       text,
       ...failures,
       ...(count === 1 ? ["*Only one advisor answered, so this is not a second opinion.*"] : []),
       line("End of conclave"),
-      "</conclave-answer>",
     ].join("\n\n"),
   )
 }

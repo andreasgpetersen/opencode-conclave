@@ -9,10 +9,43 @@ import { ask, parseModel, test as testModels } from "../src/ask.ts"
 import { conclave, fromTitle, type Status } from "../src/conclave.ts"
 import * as config from "../src/config.ts"
 import { setup } from "../src/setup.ts"
+import plugin from "../src/server.ts"
 
 type Reply = string | Error | "never" | "asks" | "breaks" | "missing"
 
 const sleep = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms))
+
+test("a bare branch review carries the skill and keeps the original chat text", async () => {
+  type Prompt = { text: string; skills?: { id: string }[] }
+  let admit!: (event: { prompt: Prompt }) => void
+  const unused = { transform() {} }
+  await plugin.setup({
+    options: {},
+    agent: unused,
+    tool: unused,
+    skill: unused,
+    command: unused,
+    session: {
+      hook(name: string, handler: typeof admit) {
+        assert.equal(name, "prompt")
+        admit = handler
+      },
+    },
+  } as unknown as Parameters<typeof plugin.setup>[0])
+  const bare = { text: "/conclave-review" }
+  admit({ prompt: bare })
+  assert.deepEqual(bare, { text: "/conclave-review", skills: [{ id: "conclave" }] })
+
+  const prompt = { text: "/conclave-review ", skills: [{ id: "other" }] }
+  admit({ prompt })
+  admit({ prompt })
+  assert.deepEqual(prompt, { text: "/conclave-review ", skills: [{ id: "other" }, { id: "conclave" }] })
+  for (const text of ["/conclave", "/conclave-review only staged changes", "Explain /conclave-review"]) {
+    const other = { text }
+    admit({ prompt: other })
+    assert.deepEqual(other, { text })
+  }
+})
 
 /** Every model answers with its reply, or "answer from <model>". */
 function fake(replies: Record<string, Reply> = {}, delays: { create?: number; prompt?: number } = {}) {
@@ -82,8 +115,8 @@ async function run(replies: Record<string, Reply>, options: { advisors?: string[
 
 test("returns the judge's answer between the two lines", async () => {
   const { content } = await run({})
-  assert.match(content, /^<conclave-answer>\n\n```conclave\nConclave · 2 of 2 advisors · 0m 00s\n```\n\n# Judged/)
-  assert.match(content, /```conclave\nEnd of conclave\n```\n\n<\/conclave-answer>$/)
+  assert.match(content, /^```conclave\nConclave · 2 of 2 advisors · 0m 00s\n```\n\n# Judged/)
+  assert.match(content, /```conclave\nEnd of conclave\n```$/)
 })
 
 test("the judge gets the brief and every answer, with letters for names", async () => {
@@ -124,7 +157,7 @@ test("hands over the answers when the judge fails", async () => {
   const { content } = await run({ judge: new Error("overloaded") })
   assert.match(content, /<notice>\n\*\*The judge failed \(overloaded\)/)
   assert.match(content, /<advisor model="one">\nanswer from one/)
-  assert.doesNotMatch(content, /<conclave-answer>/)
+  assert.doesNotMatch(content, /```conclave/)
 })
 
 test("says why when a model does not exist", async () => {
