@@ -45,15 +45,18 @@ Ask any question, or run `/conclave` without arguments to use the current discus
 ### Branch reviews
 
 ```
-/conclave-pr-review
+/conclave-review
 ```
 
-By default, this compares your branch with `origin/main`, including uncommitted changes. You can specify the comparison and what to review:
+Reviews what your branch changes compared with `origin/main`, including uncommitted work. It doesn't need a pull request. Without a `main` branch, it uses the repo's default branch.
+
+You can also say what to compare or focus on:
 
 ```
-/conclave-pr-review against develop
-/conclave-pr-review only the last commit
-/conclave-pr-review feature-x against release-2, focus on security
+/conclave-review against develop
+/conclave-review only the last commit
+/conclave-review feature-x against release-2, focus on security
+/conclave-review PR 123
 ```
 
 ### Progress and cancellation

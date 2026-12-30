@@ -1,6 +1,6 @@
 ---
 name: Conclave
-description: Get independent advice from the strongest models the user is logged into, merged by a judge model. Works for any question: decisions, plans, writing, research or code review. Always use it when a message starts with /conclave or /conclave-pr-review, and when the user says "conclave", "council", "counsel", "ask the council", "second opinion" or "what do the other models think", or wants to set up or change the conclave models. It is slow and uses several top models, so do not run it unasked; suggest it for hard-to-reverse decisions.
+description: Get independent advice from the strongest models the user is logged into, merged by a judge model. Works for any question: decisions, plans, writing, research or code review. Always use it when a message starts with /conclave or /conclave-review, and when the user says "conclave", "council", "counsel", "ask the council", "second opinion" or "what do the other models think", or wants to set up or change the conclave models. It is slow and uses several top models, so do not run it unasked; suggest it for hard-to-reverse decisions.
 ---
 
 # Conclave
@@ -20,11 +20,11 @@ If the user is not in the terminal, the command is missing, or they ask you to d
 What to send:
 - **A question** (`/conclave <anything>`): that question, on any topic.
 - **No question** (`/conclave` alone): the open decision in this conversation. If there is no obvious one, ask what to send in one line. Never start a conclave on a guess.
-- **A code review** (`/conclave-pr-review`, or asked in their own words): see below.
+- **A code review** (`/conclave-review`, or asked in their own words): see below.
 
 ### Code review
 
-With nothing else given, review what the current directory's branch changes compared with `origin/main`, or the repo's default branch if there is no `main`. Include uncommitted work. Do not look for an open PR.
+The usual case is a check of the whole branch before it is merged, with or without a PR. With nothing else given, review what the current directory's branch changes compared with `origin/main`, or the repo's default branch if there is no `main`. Include uncommitted work. Do not look for an open PR.
 
 Anything the user writes after the command wins over that default. Read it as plain language, for example:
 - `against develop`: another base
@@ -35,7 +35,7 @@ Anything the user writes after the command wins over that default. Read it as pl
 
 Fetch first if the base is a remote branch. Save the diff in a new folder named `conclave-` plus something unique, inside OpenCode's own temp folder (`opencode` in the system temp folder). Leave out `.env` files, keys and other credentials, and list untracked files in the brief if they belong to the change. If a branch other than the checked-out one is reviewed, say so in the brief, because the files on disk will not match the diff. If there is nothing to review, say so and stop. Ask only if you cannot tell what they mean.
 
-Give the advisors the commit messages as the intent. Unless the user set a focus, ask for bugs, security problems, breaking changes, missing tests for risky code, and needless complexity. Never post the result anywhere unless the user asks.
+Describe in the brief what the branch is meant to do, based on the commit messages, the diff and this conversation. Say which parts are your guess. Unless the user set a focus, ask whether the branch does that fully, whether it is ready to merge, and for bugs, security problems, breaking changes, missing tests for risky code, and needless complexity. Never post the result anywhere unless the user asks.
 
 ### Steps
 
