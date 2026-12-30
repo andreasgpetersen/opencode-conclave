@@ -8,6 +8,7 @@ import type { Sessions } from "../src/ask.ts"
 import { ask, parseModel, test as testModels } from "../src/ask.ts"
 import { conclave, fromTitle, type Status } from "../src/conclave.ts"
 import * as config from "../src/config.ts"
+import { setup } from "../src/setup.ts"
 
 type Reply = string | Error | "never" | "asks" | "breaks" | "missing"
 
@@ -47,7 +48,7 @@ function fake(replies: Record<string, Reply> = {}, delays: { create?: number; pr
       return [
         { type: "assistant", content: [{ type: "text", text: "Let me look." }] },
         reply instanceof Error
-          ? { type: "assistant", content: [], error: { type: "provider", message: reply.message } }
+          ? { type: "assistant", content: [], error: { type: reply.cause ?? "provider", message: reply.message } }
           : { type: "assistant", content: [{ type: "text", text: reply }] },
         { type: "idle", outcome: reply instanceof Error ? "failed" : "succeeded" },
       ]
@@ -214,8 +215,57 @@ test("declines questions, so the first web search does not hang", async () => {
 
 test("setup tests each model once and reports failures", async () => {
   const { sessions, models } = fake({ two: new Error("no key") })
-  assert.deepEqual(await testModels(sessions, ["x/one", "x/one", "x/two"], "/"), [{ model: "x/two", reason: "no key" }])
+  assert.deepEqual(await testModels(sessions, ["x/one", "x/one", "x/two"], "/"), [{ model: "x/two", reason: "no key", freeLimit: false }])
   assert.equal(models.size, 2)
+})
+
+test("setup groups free limits, preserves picks and retries only failed models", async () => {
+  const limit = new Error("Quota exhausted", { cause: "provider.free-limit" })
+  const replies: Record<string, Reply> = { one: limit, two: limit }
+  const { sessions, models } = fake(replies)
+  const catalog = ["one", "two", "judge"].map((id) => ({
+    id, name: id, providerID: "x", enabled: true, status: "active", capabilities: { tools: true, output: ["text"] },
+    variants: [], cost: [], time: { released: 1 },
+  }))
+  const source = { list: () => catalog, sync: async () => {} }
+  const actions = ["close", "change", "retry"]
+  let visits = 0
+  const context = {
+    location: { directory: "/" },
+    data: { location: { model: source, provider: source } },
+    client: { session: sessions, experimental: { session: sessions } },
+    storage: {
+      memory: (_: string, { initial }: { initial: object }) => [initial, (edit: (draft: object) => void) => edit(initial)],
+    },
+    ui: { toast: { show() {} }, dialog: {
+      confirm: async () => true,
+      clear() {},
+      select: async (menu: { title: string; options: { value: string }[]; actions?: { onTrigger(id?: string): void }[] }) => {
+        if (menu.actions) {
+          if (visits++ < 2) {
+            menu.actions[0].onTrigger("x/one")
+            menu.actions[0].onTrigger("x/two")
+            menu.actions[1].onTrigger("x/judge")
+          }
+          assert.equal(menu.title, "2 advisors, judge: judge")
+          menu.actions[3].onTrigger()
+          return
+        }
+        assert.equal(menu.title, "Free usage limit reached")
+        assert.deepEqual(menu.options.map((o) => o.value), ["retry", "change", "close"])
+        const action = actions.shift()
+        if (action === "retry") Object.assign(replies, { one: "OK", two: "OK" })
+        return action
+      },
+    } },
+  } as unknown as Parameters<typeof setup>[0]
+  await setup(context)
+  assert.equal(config.load(), undefined)
+  models.clear()
+  await setup(context)
+  assert.deepEqual([...models.values()], ["judge", "one", "two", "judge", "one", "two", "one", "two"])
+  assert.deepEqual(config.load()?.advisors, ["x/one", "x/two"])
+  assert.deepEqual(actions, [])
 })
 
 test("drops chatter before the title, but not for a comment in code", () => {

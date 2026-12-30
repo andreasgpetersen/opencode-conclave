@@ -86,10 +86,10 @@ export async function ask(sessions: Sessions, question: Question): Promise<strin
   }
 
   const last = messages.filter((message) => message.type === "assistant").at(-1)
-  if (last?.error) throw new Error(last.error.message)
+  if (last?.error) throw new Error(last.error.message, { cause: last.error.type })
   // A model that never got started, such as one that no longer exists, leaves its error only here
   const end = messages.filter((message) => message.type === "idle").at(-1)
-  if (end && end.outcome !== "succeeded") throw new Error(end.error?.message ?? end.outcome)
+  if (end && end.outcome !== "succeeded") throw new Error(end.error?.message ?? end.outcome, { cause: end.error?.type })
   const text = last?.content
     .flatMap((part) => (part.type === "text" ? [part.text] : []))
     .join("\n")
@@ -113,7 +113,7 @@ export async function test(sessions: Sessions, models: readonly string[], direct
         signal,
       }).then(
         () => undefined,
-        (error) => ({ model, reason: reason(error) }),
+        (error) => ({ model, reason: reason(error), freeLimit: error?.cause === "provider.free-limit" }),
       ),
     ),
   )
