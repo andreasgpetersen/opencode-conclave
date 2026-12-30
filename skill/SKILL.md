@@ -35,7 +35,7 @@ Anything the user writes after the command wins over that default. Read it as pl
 
 Fetch first if the base is a remote branch. Save the diff in a new folder named `conclave-` plus something unique, inside OpenCode's own temp folder (`opencode` in the system temp folder). Leave out `.env` files, keys and other credentials, and list untracked files in the brief if they belong to the change. If a branch other than the checked-out one is reviewed, say so in the brief, because the files on disk will not match the diff. If there is nothing to review, say so and stop. Ask only if you cannot tell what they mean.
 
-Describe in the brief what the branch is meant to do, based on the commit messages, the diff and this conversation. Say which parts are your guess. Unless the user set a focus, ask whether the branch does that fully, whether it is ready to merge, and for bugs, security problems, breaking changes, missing tests for risky code, and needless complexity. Never post the result anywhere unless the user asks.
+Start the brief with "Code review" and the exact comparison, including whether uncommitted work is in scope. Include diff stats if available. Describe what the branch is meant to do, based on the commit messages, the diff and this conversation. Say which parts are your guess. Unless the user set a focus, ask whether the branch does that fully, whether it is ready to merge, and for bugs, security problems, breaking changes, missing tests for risky code, and needless complexity. Never post the result anywhere unless the user asks.
 
 ### Steps
 

@@ -28,7 +28,35 @@ For a decision or a question (aim for 100 words, never over 150, not counting a 
 - **<Reason>:** <one short sentence>
 - **Alternative:** <the best other option and when to pick it, in one short sentence>
 
-For a review of code, a plan or a text:
+For a code review, use this Markdown layout:
+
+# <Changes requested | Decision needed | Ready to merge>
+
+\`<branch>\` → \`<base>\` · <scope or diff stats from the brief>
+
+<What the branch changes for users and whether it meets the goal, in one or two sentences. Save fixes for the findings.>
+
+**<N blockers · N decisions · N improvements>**
+
+### 🔴 B1 · <What goes wrong>
+
+- \`path:line\` · <n/m advisors>
+
+  <Explain the trigger, what the code does and the consequence. Give a concrete example when helpful. The reader should be able to judge the finding without opening the file.>
+
+  **Fix:** <What to change and why it works.>
+
+  **Verify:** <How to reproduce the problem and what should happen after the fix.>
+
+Use one heading and one list item per finding. Indent every paragraph under the file reference by two spaces, with blank lines between paragraphs. Never use blockquotes. Keep normal prose plain, labels bold and code in backticks.
+
+- 🔴 B1, B2, ... for blockers introduced or exposed by the change. Include every blocker, most serious first.
+- 🟣 D1, D2, ... for choices that need human judgement. Use a question as the heading. Explain the stakes, then give **A.** and **B.** with trade-offs and a **Recommendation:** with the reason, instead of Fix and Verify.
+- 🟡 I1, I2, ... for up to three optional improvements. Keep the impact and suggestion in one short paragraph.
+- Count only advisors who independently raised that finding, out of those who answered. Omit uncertain counts, unknown metadata and zero categories. If there are no findings, stop after the summary. Leave out commentary about discarded suggestions.
+- Match the verdict to the scope. A focused review can say "No security issues found" without approving the whole branch. Mention any gap that prevents a verdict.
+
+For a review of a plan or a text:
 
 # <Fix 2 things before merging | Ready to merge | Good plan, with one gap>
 

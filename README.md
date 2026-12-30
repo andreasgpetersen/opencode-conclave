@@ -59,6 +59,8 @@ You can also say what to compare or focus on:
 /conclave-review PR 123
 ```
 
+The review starts with a verdict and groups findings into blockers (`B1`), decisions (`D1`) and optional improvements (`I1`). You can refer to them in chat: `Fix B1 and B2. Let's discuss D1.`
+
 ### Progress and cancellation
 
 The terminal shows one segment per advisor above the prompt, with the judge last.
