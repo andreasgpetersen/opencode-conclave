@@ -25,7 +25,9 @@ Match the complete command first:
 
 ### Code review
 
-By default, review the current branch as if it were a pull request. Inspect the repository's refs and use `origin/main`, then `origin/master` if there is no remote main. Without those remote refs, try local `main`, then `master`, then the repo's configured default branch. Include committed, staged and unstaged changes and relevant untracked files. A clean working tree can still have commits to review. Do not look for an open PR.
+By default, review the current branch as if it were a pull request. Include committed, staged and unstaged changes and relevant untracked files. A clean working tree can still have commits to review. Do not look for an open PR.
+
+Fetch remote refs first. For the default base, try `origin/main`, `origin/master`, then the remote's default branch (`origin/HEAD`, or check `git ls-remote --symref origin HEAD` if missing). Only then fall back to local `main` or `master`.
 
 Anything the user writes after the command wins over that default. Read it as plain language, for example:
 - `against develop`: another base
@@ -34,7 +36,7 @@ Anything the user writes after the command wins over that default. Read it as pl
 - `focus on security`: same changes, with that emphasis in the brief
 - a PR number or link: that PR
 
-Fetch remote refs first. Compare branches from their common ancestor so new work on the base stays out of the review:
+Compare branches from their common ancestor so new work on the base stays out of the review:
 - Current branch including staged and unstaged changes: `git diff --merge-base <base>`.
 - Two named branches or a PR: `git diff <base>...<head>` or the PR's own diff.
 - Staged only: `git diff --cached`. Last commit only: `git show HEAD`.
